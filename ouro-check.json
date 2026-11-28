@@ -119,6 +119,8 @@
     "panel-off-screen": [],
     "wrapped-short-line": [],
     "off-centre-ink": [],
-    "nested-frame": []
+    "nested-frame": [],
+    "cut-off-edge": [],
+    "pane-edge": []
   }
 }
