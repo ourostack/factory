@@ -121,6 +121,7 @@
     "off-centre-ink": [],
     "nested-frame": [],
     "cut-off-edge": [],
-    "pane-edge": []
+    "pane-edge": [],
+    "hidden-animation": []
   }
 }
