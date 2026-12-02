@@ -1,6 +1,6 @@
 {
-  "tag": "v1.3.817",
-  "tagCommit": "31496b4b3bd8fc509d826f529604547fd3b1c0a2",
+  "tag": "v1.3.818",
+  "tagCommit": "436403de2f7c2561b8d76c11f5c4e72b3d9d8f14",
   "files": {
     "lib/ouro/ax/ax-command.ts": "b4b9a37f357db080190f3dd8384ab2b61dcbc2b2677c0eefc707c2e3b5672edc",
     "lib/ouro/ax/ax-moved.d.ts": "878ff338c7eb2c273854635c354c6bbfc63a8536e33ea5db5b14f770c2353445",
@@ -34,7 +34,7 @@
     "lib/ouro/check/theme-check.ts": "286349d9802d6a6f852af452746d2db763bbcb95b593c5ca75a1227365788226",
     "lib/ouro/check/wrap-check.ts": "474c9b7a08be766c7479931b3f0f0cb6678efcd10918d0047270f3e6fccda918",
     "lib/ouro/fragment-focus-script.ts": "ff725ffb57e7abc0d244cf651537649b22ba0b1d81501c9a5dcb2237a41ece46",
-    "site/src/ouro/ouro-base.css": "3bf591c0a11a17faa0a20f0c3d5048aa96a146b82c38dcc535f270f017397911",
+    "site/src/ouro/ouro-base.css": "9e245f355f3622ff4023eb03590cefbbdf8474d20339f8a4f3d9382f3fcfc4f6",
     "site/src/ouro/ouro-theme.css": "62a779f09eec7ec51b05b3f6d940ba64280494af4961e30a6e1a2afeb13e32ac"
   }
 }
