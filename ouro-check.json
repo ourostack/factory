@@ -124,6 +124,8 @@
     "pane-edge": [],
     "hidden-animation": [],
     "person-shape": [],
-    "empty-modal": []
+    "empty-modal": [],
+    "corners-nest": [],
+    "squircle-paint": []
   }
 }
