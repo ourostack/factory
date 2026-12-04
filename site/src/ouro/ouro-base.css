@@ -266,6 +266,24 @@
   }
 }
 
+.ouro-arrive {
+  animation: ouro-composer-fade-in var(--ouro-duration-base) var(--ouro-ease-out) both;
+}
+
+.ouro-arrive-rise {
+  animation-name: ouro-queue-rise;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ouro-arrive {
+    animation-duration: var(--ouro-duration-fast);
+    animation-timing-function: ease;
+  }
+  .ouro-arrive-rise {
+    animation-name: ouro-composer-fade-in;
+  }
+}
+
 @supports (corner-shape: squircle) and (clip-path: shape(from 0 0, close)) {
   [data-ouro-bite] {
     --ouro-notch-clip: shape(nonzero from 0 0, hline to 100%, vline to 100%, hline to 0, close, var(--sq-notch));
