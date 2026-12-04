@@ -267,7 +267,7 @@
 }
 
 .ouro-arrive {
-  animation: ouro-composer-fade-in var(--ouro-duration-base) var(--ouro-ease-out) both;
+  animation: ouro-composer-fade-in var(--ouro-duration-base) var(--ouro-ease-out) backwards;
 }
 
 .ouro-arrive-rise {
