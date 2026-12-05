@@ -134,6 +134,8 @@
   --ouro-duration-draw: 240ms;
   --ouro-duration-slow: 300ms;
   --ouro-duration-sheet: 500ms;
+  --ouro-duration-column: 200ms;
+  --ouro-ease-column: cubic-bezier(0.1, 0.9, 0.2, 1);
   --ouro-dialog-duration: var(--ouro-duration-slow);
   --ouro-dialog-ease: var(--ouro-ease-out);
   --ouro-dialog-exit-duration: var(--ouro-duration-base);
