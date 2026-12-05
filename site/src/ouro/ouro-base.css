@@ -287,6 +287,13 @@
   }
 }
 
+@font-face {
+  font-family: "Ouro Text";
+  src: local("system-ui");
+  ascent-override: 85.25%;
+  descent-override: 14.75%;
+}
+
 @supports (corner-shape: squircle) and (clip-path: shape(from 0 0, close)) {
   [data-ouro-bite] {
     --ouro-notch-clip: shape(nonzero from 0 0, hline to 100%, vline to 100%, hline to 0, close, var(--sq-notch));
