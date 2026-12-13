@@ -1,11 +1,11 @@
 {
-  "tag": "v1.3.1038",
-  "tagCommit": "8c44e4af2373c4a57db3f414ff260d0ac1ca6416",
+  "tag": "v1.3.1039",
+  "tagCommit": "6ccb2416afdd2da616e7a11c006524442c3066d7",
   "files": {
     "lib/ouro/ax/ax-command.ts": "b4b9a37f357db080190f3dd8384ab2b61dcbc2b2677c0eefc707c2e3b5672edc",
     "lib/ouro/ax/ax-moved.d.ts": "878ff338c7eb2c273854635c354c6bbfc63a8536e33ea5db5b14f770c2353445",
     "lib/ouro/ax/checks.ts": "6f0b92e42b3a27b686f5775ac382913880a7d1c197965587b56e4b0237f0807c",
-    "lib/ouro/ax/cli.ts": "4fd061067a58b24c4139144bf3ed68c1d97377abf406776938cc4c5506de8660",
+    "lib/ouro/ax/cli.ts": "5c151734b27e0315f5e5f346e1591d1dfa5f864a53a2684a95c99d9f1f2d2e52",
     "lib/ouro/ax/dev-commands.ts": "a90fd5478409d4298aefe02ea4aaf1b19ff20fe290bf98f92320c9b37371cf11",
     "lib/ouro/ax/doctor.ts": "50f27db03682d620e2c78babc40e4ff9d62f731d07ab4eb52678a7c2ad8a4c9d",
     "lib/ouro/ax/effects.ts": "145238ba3310fdbcc2d1825fbba1797b09142408c5ac0096e1165b55b036fdb9",
