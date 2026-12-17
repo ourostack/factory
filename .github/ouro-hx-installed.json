@@ -1,6 +1,6 @@
 {
-  "tag": "v1.3.1189",
-  "tagCommit": "a106cc012a63567ea09755447826b02cc5ce018f",
+  "tag": "v1.3.1190",
+  "tagCommit": "74c61d00d99d55b8161945c367aa60b809c7612c",
   "files": {
     "lib/ouro/ax/ax-command.ts": "b4b9a37f357db080190f3dd8384ab2b61dcbc2b2677c0eefc707c2e3b5672edc",
     "lib/ouro/ax/ax-moved.d.ts": "878ff338c7eb2c273854635c354c6bbfc63a8536e33ea5db5b14f770c2353445",
