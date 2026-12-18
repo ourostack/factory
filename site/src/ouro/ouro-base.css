@@ -286,7 +286,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ouro-arrive {
     animation-duration: var(--ouro-duration-fast);
-    animation-timing-function: ease;
   }
   .ouro-arrive-rise {
     animation-name: ouro-composer-fade-in;
