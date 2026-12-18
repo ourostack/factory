@@ -180,6 +180,13 @@ test("the shelf names task associations, includes unbound sessions and fetches n
   assert.doesNotMatch(text, BANNED);
 });
 
+test("the header says the build read the recorded facts without showing their revision hash", async () => {
+  const { host } = await mount();
+  const text = host.textContent;
+  assert.match(text, /Built from the recorded facts/);
+  assert.ok(!text.includes(sources.facts.slice(0, 7)), "a commit hash is a machine id, not words for a person");
+});
+
 test("task names and other strings are only ever text", async () => {
   const { host } = await mount({ tasks: { jobs: [{ job: JOB, name: "<img src=x onerror=alert(1)> & <b>bold</b>" }] } });
   assert.ok(host.textContent.includes("<img src=x onerror=alert(1)> & <b>bold</b>"));

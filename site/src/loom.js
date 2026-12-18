@@ -273,8 +273,8 @@
         state.catalog = c.v;
         for (const row of c.v.sessions) state.rows.set(row.id, row);
         const s = c.v.sources;
-        asof.replaceChildren(el("span", { title: "The source revisions this build read. Not proof of a release." },
-          "Built from facts ", el("code", {}, s.facts === "unavailable" ? "unavailable" : s.facts.slice(0, 7))));
+        asof.replaceChildren(el("span", { title: "The recorded facts this build read. Their revisions are under How we know on each session. Not proof of a release." },
+          s.facts === "unavailable" ? "Built without the recorded facts" : "Built from the recorded facts"));
       }
       if (!l.ok) state.learning = { kind: "error", text: message(l.e) };
       else if (l.v === null || l.v === undefined) state.learning = { kind: "none" };
