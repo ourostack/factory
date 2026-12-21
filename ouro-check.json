@@ -253,6 +253,9 @@
       "shows a hex id: \"ef9443e5\"",
       "shows a hex id: \"f8270513\"",
       "shows a hex id: \"fe517446\""
-    ]
+    ],
+    "console-error": [],
+    "failed-request": [],
+    "off-pivot": []
   }
 }
