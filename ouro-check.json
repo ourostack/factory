@@ -257,6 +257,8 @@
     "console-error": [],
     "failed-request": [],
     "off-pivot": [],
-    "edge-gutter": []
+    "edge-gutter": [],
+    "no-duo-layout": [],
+    "no-walk": []
   }
 }
