@@ -1,8 +1,8 @@
 {
-  "tag": "v1.3.1322",
-  "tagCommit": "31caf8e1da5ba4bf822de0ea9d7c9aeae949b05a",
+  "tag": "v1.3.1323",
+  "tagCommit": "c232a40d3bde61063912a4e55d7fe0907d2a5489",
   "files": {
-    "lib/ouro/ax/ax-command.ts": "b4b9a37f357db080190f3dd8384ab2b61dcbc2b2677c0eefc707c2e3b5672edc",
+    "lib/ouro/ax/ax-command.ts": "ba40c37872482bf1a31da638e261e7a09e1779d1f35c1af8a40e88c749133c53",
     "lib/ouro/ax/ax-moved.d.ts": "878ff338c7eb2c273854635c354c6bbfc63a8536e33ea5db5b14f770c2353445",
     "lib/ouro/ax/checks.ts": "6f0b92e42b3a27b686f5775ac382913880a7d1c197965587b56e4b0237f0807c",
     "lib/ouro/ax/cli.ts": "c1fe3fc20d6cecb5b3ab414f7b1131819dcfca2a250cf5451fb1944f09f0ff1c",
