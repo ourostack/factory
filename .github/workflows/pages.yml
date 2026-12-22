@@ -109,7 +109,7 @@ jobs:
           cp site/src/index.html site/src/styles.css site/src/format.js site/src/preferences.js site/src/briefing.js site/src/walk.js site/src/steps.js site/src/app.js site/dist/
           cp site/src/reader.js site/dist/
           cp site/src/task-context.js site/dist/
-          cp site/src/evidence.html site/src/session-data.js site/src/learning.js site/src/loom.js site/src/loom.css site/dist/
+          cp site/src/404.html site/src/evidence.html site/src/session-data.js site/src/learning.js site/src/loom.js site/src/loom.css site/dist/
           mkdir -p site/dist/ouro
           cp site/src/ouro/ouro-base.css site/src/ouro/ouro-theme.css site/dist/ouro/
           node site/scripts/fragment-focus.mjs site/dist/index.html site/dist/evidence.html
