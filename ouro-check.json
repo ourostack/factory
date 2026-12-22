@@ -259,6 +259,13 @@
     "off-pivot": [],
     "edge-gutter": [],
     "no-duo-layout": [],
-    "no-walk": []
+    "no-walk": [],
+    "bad-icon": [],
+    "blank-row": [],
+    "covered-control": [],
+    "heading-like-item": [],
+    "heavy-image": [],
+    "leaked-value": [],
+    "moves-under-press": []
   }
 }
