@@ -1,6 +1,6 @@
 {
-  "tag": "v1.3.1304",
-  "tagCommit": "6e942e13fd82d977f024c7bb53d849b4aae09db3",
+  "tag": "v1.3.1305",
+  "tagCommit": "fb05e6fc2082feb969b10c02561d74fb1f549f0f",
   "files": {
     "lib/ouro/ax/ax-command.ts": "b4b9a37f357db080190f3dd8384ab2b61dcbc2b2677c0eefc707c2e3b5672edc",
     "lib/ouro/ax/ax-moved.d.ts": "878ff338c7eb2c273854635c354c6bbfc63a8536e33ea5db5b14f770c2353445",
@@ -14,7 +14,7 @@
     "lib/ouro/ax/outcome.ts": "88531d9ffa98b42ec426222d50a1a17b695ea1d5a46e3199629c2d4bc87b5c53",
     "lib/ouro/ax/output.ts": "fcee98161b3537d82043898d4139af0fa2b84f4a6fa52bc1bb9c0ed6615356a2",
     "lib/ouro/ax/precise-copy.ts": "3cf4ae137f2f81a207d9bfcf71cdcef3b19912f9596ed435d0d9e33017a3c593",
-    "lib/ouro/ax/problem.ts": "5b1c4a89300b04878fb4576dc76a6e70e2f75ce20df3c1614d45f0b74f5b7a05",
+    "lib/ouro/ax/problem.ts": "9111ff46141639413bb5532262d567f88361c95690ddee7391c0efa4e2d1eee4",
     "lib/ouro/ax/terminal.ts": "41b6a375fe92d67e6190dccabfa80c94a9e275c641e83c46114d8d209c652ca5",
     "lib/ouro/ax/voice.ts": "cd56f3b4694fb7df2622747c703ab94c6c747ed09fce5867c9778630a1066a88",
     "lib/ouro/ax/wait.ts": "fed4890771d0ce5d1a43d93e73c7d621818bbcb44b30e88c88be274972a133c7",
