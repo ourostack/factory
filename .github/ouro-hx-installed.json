@@ -1,8 +1,8 @@
 {
-  "tag": "v1.3.1337",
-  "tagCommit": "beeafd534ce7303e487ac995b4d7bbe645d123b5",
+  "tag": "v1.3.1338",
+  "tagCommit": "68875e586894acd9d408ac40eefe59014ff726b5",
   "files": {
-    "lib/ouro/ax/ax-command.ts": "1af2ea40dcdad5379d4169d9627d4408dcf080953f4cd4946475708103b9dc89",
+    "lib/ouro/ax/ax-command.ts": "b7bdc02614c21187bf6c3147bce2d52865af869a64d46474ad94c876c857bba2",
     "lib/ouro/ax/ax-moved.d.ts": "878ff338c7eb2c273854635c354c6bbfc63a8536e33ea5db5b14f770c2353445",
     "lib/ouro/ax/checks.ts": "6f0b92e42b3a27b686f5775ac382913880a7d1c197965587b56e4b0237f0807c",
     "lib/ouro/ax/cli.ts": "c1fe3fc20d6cecb5b3ab414f7b1131819dcfca2a250cf5451fb1944f09f0ff1c",
@@ -10,7 +10,7 @@
     "lib/ouro/ax/doctor.ts": "50f27db03682d620e2c78babc40e4ff9d62f731d07ab4eb52678a7c2ad8a4c9d",
     "lib/ouro/ax/effects.ts": "d462eea03b86cfe2ee789c708c6c9b932d423804057804adc158140536cefeb7",
     "lib/ouro/ax/exit-codes.ts": "b6a6cc62877e7125f17846f9aa0861e3f849fa20cff3e52d4e44391562780d7c",
-    "lib/ouro/ax/help.ts": "05bbf46dd402f59771638dfb352cc8bdfcc81f0a7eebd6315acfaeaef9ab3437",
+    "lib/ouro/ax/help.ts": "0cef4cdd06665944ff4717a0f5203fbd6f7928010f5c371c2cfe87d4e11719f8",
     "lib/ouro/ax/outcome.ts": "88531d9ffa98b42ec426222d50a1a17b695ea1d5a46e3199629c2d4bc87b5c53",
     "lib/ouro/ax/output.ts": "fcee98161b3537d82043898d4139af0fa2b84f4a6fa52bc1bb9c0ed6615356a2",
     "lib/ouro/ax/precise-copy.ts": "3cf4ae137f2f81a207d9bfcf71cdcef3b19912f9596ed435d0d9e33017a3c593",
