@@ -413,7 +413,7 @@
 
     <h2 class="block-title">How this data gets here</h2>
     <ol class="plain-list">
-      <li><strong>A session ends.</strong> The host publishes an anonymous facts file: tool calls, failures, retries, models, tokens, subagents, time intervals, and which task it touched.</li>
+      <li><strong>A session ends.</strong> The host publishes a facts file that names no person: tool calls, failures, retries, models, tokens, subagents, time intervals, and which task it touched. The pull request that delivers it shows the contributor's GitHub account.</li>
       <li><strong>CI validates and merges it.</strong> Every field is checked against the published schema. No transcript text, prompt, file content or identity is ever accepted.</li>
       <li><strong>CI builds the reports.</strong> Each task's timeline is rebuilt and its report published: what happened, what mattered, what was waste, and what could not be seen.</li>
       <li><strong>An evaluator labels the waste.</strong> When a task is done, an independent agent classifies each stretch of its sessions as value-adding, necessary, or one of the eight Lean wastes, citing evidence and never grading itself.</li>
@@ -423,7 +423,7 @@
     <h2 class="block-title">No who, no content, just how</h2>
     <ul class="plain-list">
       <li><strong>No who.</strong> No contributor, operator, account, machine, host name, desk path or branch appears in any facts file. A task is identified only by a one-way key.</li>
-      <li><strong>Dates and times are stated, and how precise.</strong> Facts carry durations and offsets from the session start and the task card's creation. The one calendar fact is the UTC day a task finished, never a time of day. Times inside a task sit on the task's own clock, an offset from its card's creation; pull request times come from GitHub, which already shows them. A finish day taken from a later record (the card's last update, or the day the task's labels landed) is marked "on or before". Anyone can therefore read which days the work was done. That cost was accepted on 2026-10-08: accuracy and precision outrank privacy here.</li>
+      <li><strong>Dates and times are stated, and how precise.</strong> Facts carry durations and offsets from the session start and the task card's creation. The one calendar fact is the UTC day a task finished, never a time of day. Times inside a task sit on the task's own clock, an offset from its card's creation; pull request times come from GitHub, which already shows them. A finish day taken from a later record (the card's last update, or the day the task's labels landed) is marked "on or before". With the prompt times below, anyone may be able to work out which days and hours the operator worked. On 2026-10-08 the operator ranked accuracy and precision above privacy for now and left the decision to the agent, which chose to publish finish days and prompt times.</li>
       <li><strong>No raw content.</strong> Numerical facts and labels contain no transcript text, prompt, response, tool argument, file content, path or task card title. Separately authorized task explanations contain only bounded, evidence-supported public wording with an independent privacy review; that judgment is not a guarantee.</li>
       <li><strong>Public references only.</strong> References to private repositories are dropped and only counted. Public pull requests and commits are, like any GitHub contribution, already public.</li>
       <li><strong>Task purpose needs evidence.</strong> A reviewed public explanation can supply a safe purpose, not a verbatim original request. Otherwise the earliest-readable public pull-request title is only a reference, or the task stays unnamed. Prerequisite Waiting, observed resumption and result do not change the measured clock or imply human acceptance.</li>
@@ -450,7 +450,7 @@
     <p>Every view has a machine-readable twin. <a href="llms.txt">llms.txt</a> lists every data file with its size, in the order of the walk, and marks which are small enough to read whole.</p>
 
     <h2 class="block-title">The rubric</h2>
-    <p>Contribution is opt-in, asked once per machine. The measurement rubric is public and open to review: <a href="https://github.com/ourostack/desk/blob/main/plugins/desk/docs/agentic-engineering-v2-rfc.md#4-the-factory-measuring-and-designing-the-work" target="_blank" rel="noopener">RFC section 4</a> and the <a href="https://github.com/ourostack/desk/blob/main/plugins/desk/skills/factory-evaluator/SKILL.md" target="_blank" rel="noopener">evaluator's rubric</a>.</p>
+    <p>Contribution is opt-in: Desk asks only when the operator raises it. The measurement rubric is public and open to review: <a href="https://github.com/ourostack/desk/blob/main/plugins/desk/docs/agentic-engineering-v2-rfc.md#4-the-factory-measuring-and-designing-the-work" target="_blank" rel="noopener">RFC section 4</a> and the <a href="https://github.com/ourostack/desk/blob/main/plugins/desk/skills/factory-evaluator/SKILL.md" target="_blank" rel="noopener">evaluator's rubric</a>.</p>
   </div>
 </div>
 

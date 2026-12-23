@@ -475,9 +475,9 @@ test("the static entry loads validators in order, ships no demo data and keeps t
     const source = read(file);
     assert.doesNotMatch(source, /\bdemo\b|95f7a528|86df72b9|b76a3a21|prototype/i, file);
   }
-  // Fingerprint of the published pre-Loom entry, independent of checkout history.
+  // Fingerprint of the published pre-Loom entry, independent of checkout history. Change it only with a deliberate correction to the page's text.
   assert.equal(createHash("sha256").update(read("site/src/evidence.html")).digest("hex"),
-    "614b2e08428b648146ad51e546b07964a4baf673b348f376b79344e8e8db467a",
+    "cfdd6b8579fed80b3d6a8a8e55b8e60a243abf0ab298f7a482cb3e8f5c8d09f4",
     "the historical reader entry stays byte-for-byte intact");
   const pages = read(".github/workflows/pages.yml");
   assert.match(pages, /cp site\/src\/evidence\.html site\/src\/session-data\.js site\/src\/learning\.js site\/src\/loom\.js site\/src\/loom\.css site\/dist\//);

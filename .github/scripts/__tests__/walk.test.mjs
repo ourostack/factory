@@ -506,7 +506,7 @@ test("no decorative cards: no stat tiles, takeaway cards, pipeline steps or char
   assert.match(about, /<h2 class="block-title">How this data gets here<\/h2>\s*<ol class="plain-list">/)
   assert.match(about, /<h2 class="block-title">No who, no content, just how<\/h2>\s*<ul class="plain-list">/)
   assert.match(about, /never a time of day/)
-  assert.match(about, /accuracy and precision outrank privacy/)
+  assert.match(about, /ranked accuracy and precision above privacy for now and left the decision to the agent/)
   assert.doesNotMatch(about, /only as counts|No when|shows no calendar date/)
 })
 
