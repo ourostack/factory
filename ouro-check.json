@@ -267,6 +267,10 @@
     "heavy-image": [],
     "leaked-value": [],
     "moves-under-press": [],
-    "uneven-padding": []
+    "uneven-padding": [],
+    "idle-card": [],
+    "still-toggle": [],
+    "uneven-rows": [],
+    "unused-width": []
   }
 }
