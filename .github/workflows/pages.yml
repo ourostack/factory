@@ -15,6 +15,11 @@
 # main alone (without a fresh reports build) is not enough to render the
 # job-level charts.
 #
+# On a pull request that changes the site it builds the same site from the
+# pull request and publishes nothing. The `check` job then runs Ouro check on
+# that build, and on the build of a run started by hand: every page at every
+# size, light and dark, served inside the job, so no check needs the live site.
+#
 # Before building site data, `.github/scripts/apply-corrections.mjs`
 # overlays `corrections/*.json` onto this checkout's own `facts/`, in place
 # and never pushed, the same way `factory-build` does: the session-level
@@ -36,12 +41,14 @@ on:
     workflows: [factory-build]
     types: [completed]
   workflow_dispatch:
+  pull_request:
+    paths: ["site/**", "lib/ouro/**", "ouro-check.json", ".github/workflows/pages.yml"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages${{ github.event.pull_request.number && format('-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 
 jobs:
@@ -61,7 +68,7 @@ jobs:
       - name: Check out main
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -138,8 +145,30 @@ jobs:
         with:
           path: site/dist
 
+  check:
+    name: check
+    needs: build
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: github-pages
+      # Pages serves the site under this folder, and 404.html's addresses start with it.
+      - run: mkdir -p _site/factory && tar -xf artifact.tar -C _site/factory && npm install --no-audit --no-fund
+      - uses: ourostack/ouro-ui/.github/actions/check@v1.3.1352
+        with:
+          targets: _site
+          script: lib/ouro/check/check.ts
+          config: ouro-check.json
+
   deploy:
     name: deploy
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
