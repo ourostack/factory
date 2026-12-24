@@ -42,7 +42,7 @@ on:
     types: [completed]
   workflow_dispatch:
   pull_request:
-    paths: ["site/**", "lib/ouro/**", "ouro-check.json", ".github/workflows/pages.yml"]
+    paths: ["site/**", "ouro-check.json", ".github/ouro-hx-installed.json", ".github/workflows/pages.yml"]
 
 permissions:
   contents: read
@@ -159,12 +159,10 @@ jobs:
         with:
           name: github-pages
       # Pages serves the site under this folder, and 404.html's addresses start with it.
-      - run: mkdir -p _site/factory && tar -xf artifact.tar -C _site/factory && npm install --no-audit --no-fund
+      - run: mkdir -p _site/factory && tar -xf artifact.tar -C _site/factory
       - uses: ourostack/ouro-ui/.github/actions/check@v1.3.1352
         with:
           targets: _site
-          script: lib/ouro/check/check.ts
-          config: ouro-check.json
 
   deploy:
     name: deploy
