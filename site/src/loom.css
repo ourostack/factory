@@ -134,7 +134,7 @@ section { margin-top: 3.5rem; }
 .shelf-sec .shelf { margin: .8rem 0 1rem; }
 .aside-note { max-width: var(--measure); font-size: .92rem; color: var(--muted); border-left: 3px solid var(--rule); padding-left: 1rem; margin-top: 2rem; }
 .aside-note p { margin: .3rem 0; }
-.task-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .5rem 1.5rem; }
+.task-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: .5rem 1.5rem; }
 .task-list a { font: 500 1.05rem var(--serif); }
 .shelf { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; gap: .6rem; }
 .bolt { animation: rise .6s var(--ease) both; animation-delay: calc(var(--i) * 40ms + .2s); }
@@ -239,7 +239,7 @@ section { margin-top: 3.5rem; }
 .readout { margin-top: 1rem; min-height: 5.5rem; padding: .9rem 1.1rem; border-left: 3px solid var(--help); background: color-mix(in srgb, var(--help) 6%, transparent); border-radius: 0 10px 10px 0; max-width: 46rem; }
 .readout p { margin: .15rem 0; }
 .ro-when { font: 600 .82rem var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-.ro-lanes { list-style: none; padding: 0; margin: .4rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .1rem 1.2rem; font-size: .9rem; font-variant-numeric: tabular-nums lining-nums; }
+.ro-lanes { list-style: none; padding: 0; margin: .4rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: .1rem 1.2rem; font-size: .9rem; font-variant-numeric: tabular-nums lining-nums; }
 .ro-k { color: var(--muted); }
 .ro-note, .ro-pin { font-size: .92rem; }
 .ro-pin { font-family: var(--serif); font-style: italic; }
@@ -271,7 +271,7 @@ section { margin-top: 3.5rem; }
 .knot.k-uncounted { border-style: dashed; }
 
 /* rough edges */
-.edge-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.edge-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1rem; }
 .edge-list li { display: flex; gap: .9rem; padding: 1rem; border-radius: 12px; background: var(--card); border: 1px solid var(--rule); }
 .edge-list p { margin: .1rem 0; font-size: .92rem; }
 .edge-list .edge-t { font: 500 1.08rem var(--serif); }
@@ -281,13 +281,13 @@ section { margin-top: 3.5rem; }
 .ch-link { font-size: .95rem; }
 
 /* mending: stitched cards, one loop each */
-.notes { list-style: none; padding: 0; display: grid; gap: 2rem; margin-top: 1.6rem; }
-.note { background: var(--card); border-radius: 16px; padding: 1.4rem 1.6rem; position: relative; outline: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -8px; scroll-margin-top: 1.5rem; }
+.notes { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 1.6rem; }
+.note { background: var(--card); border-radius: 16px; padding: 1.4rem 1.6rem; position: relative; overflow-wrap: anywhere; outline: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -8px; scroll-margin-top: 1.5rem; }
 .note.is-focus { box-shadow: 0 0 0 3px var(--help); }
 .note:focus { outline-style: solid; }
 .note:focus-visible { outline: 3px solid var(--focus); outline-offset: -8px; }
 .note header { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
-.note h3 { font: 500 1.4rem/1.25 var(--serif); margin: 0; flex: 1 1 14rem; }
+.note h3 { font: 500 1.4rem/1.25 var(--serif); margin: 0; flex: 1 1 min(14rem, 100%); }
 .note-scope { font-size: .88rem; color: var(--muted); margin: .6rem 0 0; }
 .check-note { outline-color: color-mix(in srgb, var(--read) 45%, transparent); }
 .ch-proposed { border-color: var(--help); color: var(--help-text); border-style: dotted; }
@@ -322,7 +322,7 @@ section { margin-top: 3.5rem; }
 
 @media (max-width: 820px) {
   .sb-grid { grid-template-columns: 1fr; }
-  .pdca { grid-template-columns: 1fr; } .pdca::before { display: none; }
+  .pdca { grid-template-columns: minmax(0, 1fr); } .pdca::before { display: none; }
   .step { padding: 0 0 0 1.6rem; margin-bottom: .8rem; } .step::before { top: .25rem; }
 }
 @media (max-width: 720px) {
