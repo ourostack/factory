@@ -272,5 +272,33 @@
     "still-toggle": [],
     "uneven-rows": [],
     "unused-width": []
-  }
+  },
+  "walks": [
+    {
+      "surface": "site",
+      "flow": "find a session, read what it did, and learn what the drawing means",
+      "seats": {
+        "a new person": "The home page says what a strip is before the first one, and How to read this explains each word. A session's own page opens with its story in sentences, then the drawing.",
+        "someone on a keyboard": "Opening a page puts focus on its heading, so Tab goes straight to the first session, each with a 3px ring. The menu is behind the heading, with Shift+Tab.",
+        "someone with text at 200%": "The home, session and What to mend pages ran off the side at 390 wide. Their grids now shrink to the screen, and none of the four pages scrolls sideways."
+      },
+      "copy": [
+        {
+          "where": "the menu's name for the glossary",
+          "candidates": [
+            "About",
+            "Glossary",
+            "How to read this"
+          ],
+          "chosen": "How to read this"
+        }
+      ],
+      "walked": [
+        "docs/walks/site-home.png",
+        "docs/walks/site-session.png",
+        "docs/walks/site-how-to-read.png",
+        "docs/walks/site-mend-large-text.png"
+      ]
+    }
+  ]
 }
