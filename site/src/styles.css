@@ -303,6 +303,7 @@ main { padding: 28px 0 48px; display: block; }
 .material-warning { margin: .35rem 0; font-size: .85rem; line-height: 1.4; max-width: 90ch; }
 .reader-conclusion { margin: 0 0 .65rem; max-width: 68ch; font-size: 1.2rem; line-height: 1.5; font-weight: 600; }
 .reader-limit { color: var(--text-secondary); max-width: 76ch; margin: .65rem 0; }
+.reader-limit[data-role="caveat"] { max-width: 90ch; }
 .reader-next { display: inline-block; padding: .45rem 0; font-weight: 650; margin: 0 0 .8rem; }
 .reader-section { margin: 1.8rem 0; min-width: 0; }
 .reader-section > p, .reader-behavior > p, .reader-finding > p, .reader-improvement > p { max-width: 76ch; }
