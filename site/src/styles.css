@@ -17,21 +17,26 @@
   --background: #f9f9f7;
   /* evidence.html's inline SVG fills read this name, and that file is pinned byte for byte. */
   --page-plane: var(--background);
+  --primary-foreground: #fff;
   --foreground: #161614;
   --text-primary: var(--foreground);
   --text-secondary: #52514e;
   --text-muted: #6f6e69;
   --gridline: #e7e6df;
+  --secondary: var(--gridline);
   --baseline: #c3c2b7;
   --border: rgba(11, 11, 11, 0.12);
   --focus: #2a78d6;
   --link: #1f63b8;
   /* Theme tokens (shadcn's names) defined through the page's own colors, by meaning. */
-  --muted-foreground: var(--text-secondary);
+  --muted-foreground: var(--text-muted);
   --card: var(--surface-1);
   --popover: var(--surface-2);
   --primary: var(--link);
   --ring: var(--focus);
+  --warning: var(--c-waste-waiting);
+  --destructive: var(--c-alarm);
+  --ouro-backdrop-color: #0a0a0a;
 
   /* Meaning colors. Each is at least 3:1 against the page in both themes,
      except the deliberately faint "no session running" band, which always
@@ -97,6 +102,11 @@
   --status-critical: #c62f2f;
 
   --radius: 8px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 10px;
   --max-width: 1080px;
   --prose-width: 70ch;
 }
@@ -115,7 +125,7 @@
     --border: rgba(255, 255, 255, 0.14);
     --focus: #6ea8ff;
     --link: #79aef5;
-    --muted-foreground: var(--text-secondary);
+    --muted-foreground: var(--text-muted);
     --card: var(--surface-1);
     --popover: var(--surface-2);
     --primary: var(--link);
@@ -191,7 +201,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: var(--radius-md);
 }
 main:focus, h1:focus { outline: none; }
 
@@ -311,7 +321,7 @@ main { padding: 28px 0 48px; display: block; }
 .reader-columns > .reader-section { margin-top: 0; }
 .reader-finding, .reader-improvement { min-width: 0; border-top: 1px solid var(--border); padding: 1rem 0; }
 .reader-finding h3, .reader-improvement h3, .reader-behavior h3 { margin: .2rem 0 .6rem; line-height: 1.4; }
-.reader-eyebrow { color: var(--text-muted); font-size: .85rem; margin: 0; }
+.reader-eyebrow { color: var(--muted-foreground); font-size: .85rem; margin: 0; }
 .reader-result { font-weight: 650; margin-bottom: .3rem; }
 .reader-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .9rem 1.5rem; margin: 1rem 0; }
 .reader-figures > div { min-width: 0; }
@@ -347,7 +357,7 @@ main { padding: 28px 0 48px; display: block; }
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--muted-foreground);
 }
 h1.view-title {
   font-size: clamp(24px, 4vw, 34px);
@@ -373,10 +383,10 @@ h2.block-title, .bars-title {
 }
 h3.bars-title, h3.sub-title { font-size: 16px; margin: 24px 0 8px; }
 .bars-title:first-child { margin-top: 0; }
-.bars-scale { font-weight: 450; font-size: 13px; color: var(--text-muted); }
+.bars-scale { font-weight: 450; font-size: 13px; color: var(--muted-foreground); }
 .chart-caption {
   font-size: 13.5px;
-  color: var(--text-muted);
+  color: var(--muted-foreground);
   margin: 8px 0 12px;
   max-width: var(--prose-width);
 }
@@ -402,7 +412,7 @@ h3.bars-title, h3.sub-title { font-size: 16px; margin: 24px 0 8px; }
   width: 12px;
   height: 12px;
   margin-right: 8px;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   background: var(--sw);
   vertical-align: -1px;
 }
@@ -423,7 +433,7 @@ h3.bars-title, h3.sub-title { font-size: 16px; margin: 24px 0 8px; }
    visible even behind a full bar. */
 
 .bars { display: flex; flex-direction: column; gap: 12px; }
-.bar-row { display: block; font-size: 14px; border-radius: 4px; }
+.bar-row { display: block; font-size: 14px; border-radius: var(--radius-lg); }
 /* Label and value share one line in every row. The label keeps a readable width; the value takes the rest and wraps between its parts (figure, flag, "n of N"), never inside one, so no row squeezes its label and every row of a list looks alike. */
 .bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
 .bar-label { color: var(--text-primary); flex: 0 1 auto; min-width: min(9em, 45%); overflow-wrap: break-word; }
@@ -433,9 +443,9 @@ h3.bars-title, h3.sub-title { font-size: 16px; margin: 24px 0 8px; }
 .bar-track {
   position: relative;
   height: 12px;
-  background: var(--gridline);
+  background: var(--secondary);
   box-shadow: inset 0 0 0 1px var(--baseline);
-  border-radius: 3px;
+  border-radius: var(--radius-md);
 }
 .bar-fill {
   position: absolute;
@@ -443,7 +453,7 @@ h3.bars-title, h3.sub-title { font-size: 16px; margin: 24px 0 8px; }
   top: 2px;
   bottom: 2px;
   max-width: calc(100% - 4px);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 /* The 75th percentile is a neutral outline behind the median's fill: no hatch and no warm color, which belong to meanings of their own. */
 .bar-fill.secondary {
@@ -500,7 +510,7 @@ table.data-table th, table.data-table td {
 }
 table.data-table td.num, table.data-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 table.data-table thead th {
-  color: var(--text-muted);
+  color: var(--muted-foreground);
   font-weight: 600;
   font-size: 12px;
   text-transform: uppercase;
@@ -559,13 +569,13 @@ table.data-table tbody tr:hover { background: var(--surface-1); }
 .fact dt { font-size: 13.5px; color: var(--text-secondary); }
 .fact dd { margin: 0; }
 .fact-value { font-size: 22px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.fact-note { font-size: 13px; color: var(--text-muted); margin-top: 2px !important; }
+.fact-note { font-size: 13px; color: var(--muted-foreground); margin-top: 2px !important; }
 .fact-value .num-flag { font-size: 11px; vertical-align: middle; }
 
 .facts-list { display: grid; grid-template-columns: minmax(10em, 16em) 1fr; gap: 6px 20px; margin: 0; }
 .facts-list dt { color: var(--text-secondary); }
 .facts-list dd { margin: 0; }
-.fact-note { color: var(--text-muted); }
+.fact-note { color: var(--muted-foreground); }
 @media (max-width: 560px) { .facts-list { grid-template-columns: 1fr; } .facts-list dt { margin-top: 8px; } }
 
 /* The answer on the store page: plain figures with their notes. */
@@ -576,7 +586,7 @@ table.data-table tbody tr:hover { background: var(--surface-1); }
 .big-figure .num-flag { font-size: 11px; vertical-align: middle; }
 .big-figure .num-reason { font-size: 14px; }
 .big-figure .num-nofn { display: block; font-size: 12px; margin-top: 4px; }
-.stat-note { font-size: 13px; color: var(--text-muted); margin: 2px 0 0; }
+.stat-note { font-size: 13px; color: var(--muted-foreground); margin: 2px 0 0; }
 .stat-trust { margin: 6px 0 0; }
 .counts-line { margin: 8px 0 0; font-size: 15px; }
 .counts-label { color: var(--text-secondary); }
@@ -641,11 +651,11 @@ table.data-table tbody tr:hover { background: var(--surface-1); }
 
 /* ---------- Footer ---------- */
 
-footer { padding: 28px 0 56px; color: var(--text-muted); font-size: 13.5px; border-top: 1px solid var(--border); }
+footer { padding: 28px 0 56px; color: var(--muted-foreground); font-size: 13.5px; border-top: 1px solid var(--border); }
 footer a, footer a:visited { color: var(--text-secondary); }
 .footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
 
-.skip-link { position: absolute; left: -999px; top: 0; background: var(--primary); color: #fff !important; padding: 8px 12px; border-radius: 6px; z-index: 100; }
+.skip-link { position: absolute; left: -999px; top: 0; background: var(--primary); color: var(--primary-foreground) !important; padding: 8px 12px; border-radius: var(--radius-xl); z-index: 100; }
 .skip-link:focus { left: 12px; top: 12px; }
 
 /* ---- Number states: a measured figure, a partial one, and no data. None
@@ -670,7 +680,7 @@ footer a, footer a:visited { color: var(--text-secondary); }
   margin-left: 0.4em;
   padding: 0 0.4em;
   border: 1px dashed currentColor;
-  border-radius: 4px;
+  border-radius: var(--radius-lg);
   font-size: 0.62em;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -694,7 +704,7 @@ footer a, footer a:visited { color: var(--text-secondary); }
 .verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0 0 12px; }
 .verdict-mark, .verdict-word { font-size: 17px; }
 .verdict-alive .verdict-word { color: var(--c-value); }
-.verdict-stale .verdict-word, .verdict-broken .verdict-word { color: var(--c-alarm); }
+.verdict-stale .verdict-word, .verdict-broken .verdict-word { color: var(--destructive); }
 .verdict-unknown .verdict-word { color: var(--text-primary); }
 .health-facts { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 6px 16px; margin: 0; font-size: 14.5px; }
 .health-facts dt { color: var(--text-secondary); }
@@ -1248,7 +1258,7 @@ table.data-table.handoffs-table th { white-space: normal; vertical-align: bottom
 /* ---------- The evidence drawer ---------- */
 .drawer {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-2xl);
   padding: 0;
   width: min(560px, calc(100vw - 24px));
   max-height: min(86vh, 900px);
@@ -1257,10 +1267,10 @@ table.data-table.handoffs-table th { white-space: normal; vertical-align: bottom
   color: var(--text-primary);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
 }
-.drawer::backdrop { background: rgba(10, 10, 10, 0.35); }
+.drawer::backdrop { background: color-mix(in srgb, var(--ouro-backdrop-color) 35%, transparent); }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px 8px; border-bottom: 1px solid var(--gridline); position: sticky; top: 0; background: var(--surface-2); }
 .drawer-title { margin: 0; font-size: 18px; }
-.drawer-close { font: inherit; font-size: 14px; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; color: var(--text-primary); cursor: pointer; }
+.drawer-close { font: inherit; font-size: 14px; background: none; border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 3px 10px; color: var(--text-primary); cursor: pointer; }
 #drawer-body { padding: 12px 18px 18px; }
 .drawer-what { margin: 0 0 10px; font-size: 15px; }
 .drawer-task { margin: 0 0 8px; font-size: 13px; color: var(--text-secondary); }
@@ -1282,7 +1292,7 @@ table.data-table.drawer-table th, table.data-table.drawer-table td { padding: 4p
   font-size: 14px;
   background: var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-xl);
   padding: 4px 10px;
   color: var(--text-primary);
   cursor: pointer;
@@ -1351,7 +1361,7 @@ table.data-table.drawer-table th, table.data-table.drawer-table td { padding: 4p
 .lane-legend { list-style: none; margin: 10px 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--text-secondary); }
 .lane-legend li { display: flex; align-items: center; gap: 6px; }
 .lane-key { display: inline-block; flex: none; width: 14px; height: 12px; }
-.lane-key-wait { background: repeating-linear-gradient(135deg, var(--c-waste-waiting) 0 1.5px, transparent 1.5px 5px), repeating-linear-gradient(45deg, var(--c-waste-waiting) 0 1.5px, transparent 1.5px 5px); }
+.lane-key-wait { background: repeating-linear-gradient(135deg, var(--warning) 0 1.5px, transparent 1.5px 5px), repeating-linear-gradient(45deg, var(--warning) 0 1.5px, transparent 1.5px 5px); }
 .lane-key-outside { background: var(--text-muted); opacity: 0.25; }
 .lane-key-act { height: 6px; background: var(--text-secondary); }
 .lane-key-fail { width: 3px; height: 14px; background: var(--c-alarm); }
@@ -1605,7 +1615,7 @@ table.data-table.cause-tasks { min-width: 0; width: 100%; }
 .ot-unsplit { font-size: 10px; }
 .display-preferences { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; padding-bottom: .35rem; }
 .display-preferences select { max-width: 100%; min-width: 0; padding: .4rem; font: inherit; }
-.display-preferences [role="status"] { font-size: .8rem; color: var(--text-muted); }
+.display-preferences [role="status"] { font-size: .8rem; color: var(--muted-foreground); }
 .briefing-wrap .lede, .visit-note { max-width: 70ch; }
 .briefing-columns { display: grid; grid-template-columns: 1fr; gap: 0 2rem; }
 .briefing-columns > * { min-width: 0; }
@@ -1613,7 +1623,7 @@ table.data-table.cause-tasks { min-width: 0; width: 100%; }
 .briefing-list { list-style: none; margin: 0; padding: 0; }
 .briefing-item { padding: 1rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .briefing-item h3 { margin: .2rem 0 .6rem; font-size: 1.1rem; }
-.briefing-family { font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+.briefing-family { font-size: .8rem; font-weight: 600; color: var(--muted-foreground); }
 .briefing-item p { margin: .5rem 0; max-width: 65ch; }
 .briefing-action { font-weight: 600; }
 .guide-stops { padding-left: 1.5rem; }
