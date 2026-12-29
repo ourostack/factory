@@ -1785,26 +1785,7 @@
     return ref && Object.prototype.hasOwnProperty.call(map, ref) ? map[ref] : null;
   }
 
-  // Each kaizen issue's problem as a plain sentence, for Act's rows. The
-  // issues' own titles are internal codes ("desk skill friction,
-  // human_wait"); a new issue without a row here reads from its title.
-  const ISSUE_TITLES = {
-    "ourostack/factory#39": "Desk's checkout guard failed long shell loops, so shell tool calls failed.",
-    "ourostack/factory#50": "Desk's MCP tools caused friction in agents' work; no measure was chosen.",
-    "ourostack/factory#51": "Calls to Desk's MCP tools failed too often.",
-    "ourostack/factory#52": "Model requests were retried too often during Desk releases.",
-    "ourostack/factory#53": "Agents stopped and waited too long for the operator's next prompt while using Desk's skills.",
-    "ourostack/factory#54": "Agents retouched work they had already finished while using Desk's skills.",
-  };
-  // A title in the kaizen form "Kaizen: desk skill friction, human_wait"
-  // reads as a sentence when no row names it.
-  function issueTitle(ref, title) {
-    if (ref && Object.prototype.hasOwnProperty.call(ISSUE_TITLES, ref)) return ISSUE_TITLES[ref];
-    const t = typeof title === "string" ? title.replace(/^Kaizen:\s*/i, "").trim() : "";
-    const m = /^([a-z0-9_-]+) ([a-z_]+) friction(?:, ([a-z_]+))?$/.exec(t);
-    if (m) return `Friction in ${m[1] === "desk" ? "Desk" : m[1]}'s ${m[2].replace(/_/g, " ")}${m[3] ? `, measured by ${m[3].replace(/_/g, " ")}` : ""}.`;
-    return t || null;
-  }
+  const { ISSUE_TITLES, issueTitle } = F;
 
   // "ourostack/factory#53" from an issue or pull request URL.
   function refOf(url) {

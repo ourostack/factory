@@ -93,7 +93,7 @@ main:focus-visible { --ring: var(--focus); outline: 3px solid var(--ring); outli
 .back:hover { --accent-foreground: var(--accent-text); color: var(--accent-foreground); }
 .problem { max-width: var(--measure); padding: .9rem 1.1rem; border-left: 3px solid var(--write); background: color-mix(in srgb, var(--write) 6%, transparent); border-radius: 0 10px 10px 0; }
 .problem p { margin: 0; }
-.names-notice { margin: 0 0 1.4rem; }
+.names-notice, .arrival-notice { margin: 0 0 1.4rem; }
 .names-notice .ghost { margin: 0 0 0 .4rem; padding: .25em .9em; }
 .disclosure { font-size: .9rem; color: var(--muted); max-width: var(--measure); border-left: 3px solid var(--rule); padding-left: .9rem; }
 .ghost { font: inherit; font-size: .95rem; background: transparent; color: var(--foreground); border: 1.5px dashed var(--help); border-radius: 9999px; padding: .5em 1.1em; cursor: pointer; margin-top: 1rem; }
@@ -149,9 +149,7 @@ section { margin-top: 3.5rem; }
 .bolt-link:hover .bolt-strip { transform: translateY(-2px); }
 .swatch { width: 100%; height: 100%; display: block; }
 .bolt-caption { grid-area: cap; font-size: .88rem; color: var(--muted); }
-.is-open .bolt-link { background: color-mix(in srgb, var(--help) 8%, transparent); }
 .pill { --border: var(--rule); font-size: .78rem; border-radius: 9999px; padding: .2em .7em; border: 1px solid var(--border); color: var(--foreground); white-space: nowrap; }
-.pill.open { --warning-foreground: var(--help-text); border-color: var(--help); color: var(--warning-foreground); }
 .shared { font-size: .72rem; color: var(--muted); border: 1px dashed var(--muted); border-radius: 9999px; padding: .1em .55em; }
 
 /* one session */

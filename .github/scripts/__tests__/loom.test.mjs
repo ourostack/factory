@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
 import { projection, JOB, SESSION, HASH } from "./fixtures/task-context.mjs";
+import { buildHealth } from "../../../site/scripts/health.mjs";
 import { buildImprovementChecks } from "../../../site/scripts/improvement-checks.mjs";
 
 const require = createRequire(import.meta.url);
@@ -143,6 +144,11 @@ function windowStub(hash = "#/") {
     matchMedia: () => ({ matches: false }), listeners, document: doc,
   };
 }
+function healthDoc({ intake = "under_1_day", builtHoursAgo = 1 } = {}) {
+  return buildHealth({ builtAt: new Date(Date.now() - builtHoursAgo * HOUR).toISOString(), newestIntake: intake, reportsReadable: true,
+    lastBuild: { state: "measured", value: "success", reasons: [] },
+    factsByHost: { "copilot-cli": 3 } });
+}
 async function mount(over = {}) {
   assert.equal(typeof loom.mountLoom, "function", "mountLoom exists");
   const host = new Node("div");
@@ -154,6 +160,7 @@ async function mount(over = {}) {
     catalog: "catalog" in over ? over.catalog : catalogOf(allFacts()),
     readDetail: over.readDetail || ((id) => { calls.push(id); return details.has(id) ? Promise.resolve(details.get(id)) : Promise.reject(new Error("not found")); }),
     learning: "learning" in over ? over.learning : learningDoc(),
+    health: "health" in over ? over.health : healthDoc(),
     tasks: "tasks" in over ? over.tasks : { jobs: [{ job: JOB, name: "Restore the device connection" }] },
   });
   await reader.ready; await flush();
@@ -778,4 +785,61 @@ test("the task shelf prefers the highest known revision among loaded snapshots a
   text = u.host.textContent;
   assert.match(text, /no loaded snapshot records its revision/i);
   assert.match(text, /not necessarily the latest/i);
+});
+
+test("every page that shows sessions says when new ones stopped arriving, and never reads a missing answer as current", async () => {
+  const pages = ["#/", `#/sessions?task=${JOB}`, `#/session/${SESSION}`, "#/mend"];
+  const visit = async (health) => {
+    const m = await mount({ health, details: [[SESSION, bound(projection())]] });
+    const seen = [];
+    for (const page of pages) { await m.go(page); seen.push([page, m.host.textContent, links(m.host)]); }
+    return seen;
+  };
+  for (const [page, text, hrefs] of await visit(healthDoc({ intake: "over_7_days" }))) {
+    assert.match(text, /New sessions have stopped arriving\. None has been published for over seven days/, page);
+    assert.ok(hrefs.includes("evidence.html#/store"), page);
+    assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/, `${page} keeps exact dates and times out`);
+  }
+  for (const [page, text] of await visit(healthDoc())) assert.doesNotMatch(text, /arriving/, page);
+  const unknown = [null, {}, () => Promise.reject(new Error("offline")), healthDoc({ intake: null }), healthDoc({ builtHoursAgo: 60 }), healthDoc({ builtHoursAgo: -5 }), healthDoc({ intake: "someday" })];
+  for (const health of unknown) for (const [page, text] of await visit(health)) assert.match(text, /Can.t tell whether new sessions are still arriving/, page);
+});
+
+test("a session whose end wasn't recorded is never called open or running, and doesn't jump the shelf", async () => {
+  const short = facts({ session: { id: LONE, host: "copilot-cli", ended: false, duration_ms: 3000 }, intervals: [span("turn", 0, 1000)] }, LONE);
+  const m = await mount({ catalog: catalogOf([facts(), short]), details: [[LONE, detail(short)]] });
+  const strips = links(m.host).filter((h) => h.startsWith("#/session/"));
+  assert.deepEqual(strips, [`#/session/${SESSION}`, `#/session/${LONE}`], "longest first");
+  assert.match(m.host.textContent, /end not recorded/);
+  const label = attr(m.host, "aria-label").map((n) => n.getAttribute("aria-label")).join(" ");
+  assert.doesNotMatch(m.host.textContent + label, /still open|open ones|so far/i);
+  await m.go(`#/session/${LONE}`);
+  assert.match(m.host.textContent, /end not recorded/);
+  assert.doesNotMatch(m.host.textContent, /still open|so far/i);
+});
+
+function twoChecks() {
+  const one = learningDoc(), row = one.improvements.rows[0];
+  const numbered = (n, over) => JSON.parse(JSON.stringify({ ...row, ...over }).replaceAll("factory/issues/53", `factory/issues/${n}`).replaceAll("factory#53", `factory#${n}`));
+  const waiting = { status: "waiting_for_version", section: "awaiting_result", result: "awaiting_result", measurement_state: "unavailable", verdict: null,
+    card: { ...row.card, version: null, measure: "tool_failures", signal: "tool_failures" }, sample_jobs: null, excluded: [], before: null, after: null,
+    cause: null, association: "not_published", finding_ids: [], limits: row.limits.slice(0, 5) };
+  one.improvements.rows.push(numbered(39, waiting), numbered(9999, waiting));
+  return one;
+}
+test("each check card is titled by its problem and adds only its own cautions to the shared ones", async () => {
+  const m = await mount({ learning: twoChecks() });
+  await m.go("#/mend");
+  const section = attr(m.host, "aria-labelledby", "mc-h")[0];
+  const cards = all(section).filter((n) => (n.getAttribute("class") || "").includes("check-note"));
+  assert.deepEqual(cards.map((c) => tags(c, "h3")[0].textContent), [
+    "Agents stopped and waited too long for the operator's next prompt while using Desk's skills.",
+    "Desk's checkout guard failed long shell loops, so shell tool calls failed.",
+    "A problem with tool failures, ourostack/factory#9999",
+  ]);
+  const times = (words) => section.textContent.split(words).length - 1;
+  for (const words of ["The mix of tasks wasn’t controlled", "10,000 resamples", "isn’t recorded for any of them"]) assert.equal(times(words), 1, words);
+  assert.match(cards[0].textContent, /No baseline sample/);
+  assert.doesNotMatch(cards[0].textContent, /mix of tasks/);
+  assert.equal(attr(cards[1], "aria-label", "Limitations of this check").length, 0, "no empty list");
 });
