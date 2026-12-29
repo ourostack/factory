@@ -331,6 +331,7 @@ test("legacy issue rows keep plain problem sentences and separate closure from e
   }
   assert.equal(S.issueTitle("ourostack/factory#99", "Kaizen: desk release friction, api_retries"), "Friction in Desk's release, measured by api retries.")
   assert.equal(S.issueTitle("ourostack/factory#99", "Kaizen: desk mcp_tool friction"), "Friction in Desk's mcp tool.")
+  assert.equal(S.issueTitle("ourostack/factory#99", "Kaizen: superpowers other friction, tool_failures"), "Friction in work with superpowers, measured by tool failures.")
   assert.equal(S.issueTitle("ourostack/factory#99", "Checkout guard fails closed"), "Checkout guard fails closed")
   assert.equal(S.issueTitle("ourostack/factory#99", undefined), null)
   const closed = (n) => ({ ref: `x#${n}`, state: "closed" })

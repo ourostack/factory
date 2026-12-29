@@ -177,6 +177,17 @@ test("publication registers checked context and strips obsolete wording from ful
   assert.deepEqual(copy.formulas, { unchanged: 123 });
   assert.deepEqual(copy.context, { state: "unavailable", reason: "source_changed", record: null });
   assert.ok(!JSON.stringify(copy).includes("software"));
+  const list = () => JSON.parse(readFileSync(join(dist, "rollups/proposals.json"), "utf8"));
+  assert.deepEqual(list(), { schema: "factory-proposals/1", tasks: 1, unread: 0, stories: 0, stories_without_proposal_field: 0, contexts: [] });
+  const told = projection();
+  told.record.schema = "desk.factory.context/2";
+  told.record.recommendations = [{ id: "4".repeat(16), observations: [told.record.events[0].id], problem: "Progress stopped.", change: "Check first.",
+    hypothesis: "It could avoid a stall.", check: "Compare stalls.", confidence: "medium" }];
+  write(join(dist, "context", `${JOB}.json`), told);
+  write(join(dist, "data.json"), { jobs: [{ id: JOB, context: module.contextSummary(told) }, { id: "e".repeat(32) }] });
+  write(join(reports, "rollups/proposals.json"), { stale: true });
+  publishData({ reports, dist });
+  assert.deepEqual(list(), { schema: "factory-proposals/1", tasks: 2, unread: 1, stories: 1, stories_without_proposal_field: 0, contexts: [told] });
   const bad = projection(); bad.record.privacy = null;
   write(join(dist, "context", `${JOB}.json`), bad);
   assert.throws(() => publishData({ reports, dist }), /task_context_projection_invalid/);

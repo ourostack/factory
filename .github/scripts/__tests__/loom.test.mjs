@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { projection, JOB, SESSION, HASH } from "./fixtures/task-context.mjs";
 import { buildHealth } from "../../../site/scripts/health.mjs";
 import { buildImprovementChecks } from "../../../site/scripts/improvement-checks.mjs";
+import { proposalsDoc } from "../../../site/scripts/publish-files.mjs";
 
 const require = createRequire(import.meta.url);
 const builders = await import("../../../site/scripts/session-intelligence.mjs");
@@ -161,6 +162,7 @@ async function mount(over = {}) {
     readDetail: over.readDetail || ((id) => { calls.push(id); return details.has(id) ? Promise.resolve(details.get(id)) : Promise.reject(new Error("not found")); }),
     learning: "learning" in over ? over.learning : learningDoc(),
     health: "health" in over ? over.health : healthDoc(),
+    proposals: "proposals" in over ? over.proposals : published([proposal()]),
     tasks: "tasks" in over ? over.tasks : { jobs: [{ job: JOB, name: "Restore the device connection" }] },
   });
   await reader.ready; await flush();
@@ -179,8 +181,7 @@ test("the shelf names task associations, includes unbound sessions and fetches n
   assert.match(text, /Restore the device connection/);
   assert.match(text, /No task association/);
   for (const id of [SESSION, OTHER, LONE]) assert.ok(links(host).includes(`#/session/${id}`), id);
-  assert.ok(text.includes(SESSION.slice(0, 8)));
-  assert.ok(!text.includes(SESSION), "full UUIDs are links, not the shelf's words");
+  assert.ok(!text.includes(SESSION.slice(0, 8)), "a session's code is for its own page and the search, not the shelf's words");
   assert.ok(links(host).includes(`#/sessions?task=${JOB}`));
   assert.equal(calls.length, 0);
   assert.equal(tags(host, "h1").length, 1);
@@ -270,7 +271,6 @@ test("an unreviewed session keeps an honest unwritten story and never names a to
   const h1 = tags(m.host, "h1")[0].textContent;
   assert.doesNotMatch(h1, /command|reading|writing|helper|notes|mostly/i);
   const text = m.host.textContent;
-  assert.match(text, /hasn.t been reviewed/i);
   assert.match(text, /isn.t bound to any task/i);
   assert.match(text, /no captured interval/i);
   assert.match(text, /doesn.t show/i);
@@ -288,7 +288,6 @@ test("withheld and source-changed contexts explain themselves without leaking or
     const text = m.host.textContent;
     assert.match(text, words);
     assert.doesNotMatch(text, /Checked the connection|software update/);
-    assert.match(tags(m.host, "h1")[0].textContent, /hasn.t been reviewed/i);
   }
 });
 
@@ -349,22 +348,105 @@ test("the mending view separates reviewed proposals from canonical changes and t
   assert.ok(pills.some((p) => p.getAttribute("data-pill") === "check" && /Inconclusive/.test(p.textContent)));
   assert.match(text, /no baseline/i);
   assert.match(text, /open/i);
-  assert.match(text, /searched 1 of/i);
-  assert.ok(m.calls.length <= 1);
+  assert.equal(m.calls.length, 0);
   assert.doesNotMatch(text, BANNED);
 });
 
-test("the mending scan is bounded and says what it searched", async () => {
-  const many = Array.from({ length: 30 }, (_, i) => facts({ jobs: [binding()] }, `${(0x10000000 + i).toString(16)}-0000-4000-8000-000000000000`));
-  const m = await mount({ catalog: catalogOf(many), readDetail: (id) => { m2.calls.push(id); return Promise.resolve(detail(many.find((f) => f.session.id === id))); } });
-  const m2 = { calls: [] };
-  await m.go("#/mend");
-  assert.equal(m2.calls.length, 0);
-  const button = tags(m.host, "button").find((b) => /look through/i.test(b.textContent));
-  assert.ok(button);
-  button.dispatch("click"); await flush(); await flush();
-  assert.ok(m2.calls.length > 0 && m2.calls.length <= 12);
-  assert.match(m.host.textContent, new RegExp(`searched ${m2.calls.length} of 30`, "i"));
+const session = (n) => `${(0x10000000 + n).toString(16)}-0000-4000-8000-000000000000`;
+const published = (contexts, jobs = contexts.map((c) => c.job)) =>
+  JSON.parse(JSON.stringify(proposalsDoc(jobs.map((id) => ({ id })), new Map(contexts.map((c) => [c.job, c])))));
+const unpublished = (job, reason = "not_published") => ({ schema: "factory-task-context/1", job, availability: "unavailable", reason, record: null, placements: [] });
+
+test("What to mend says at once that no proposals have been published, with nothing to press", async () => {
+  const m = await mount({ proposals: published([unpublished(JOB), unpublished(OTHER_JOB)]), hash: "#/mend" });
+  const text = m.host.textContent;
+  assert.match(text, /No proposals have been published yet/);
+  assert.match(text, /None of the 2 tasks here has a published story yet/);
+  assert.equal(tags(attr(m.host, "id", "main")[0], "button").length, 0);
+  assert.equal(m.calls.length, 0, "no session record is opened to find out");
+  const told = await mount({ proposals: published([projection(JOB), unpublished(OTHER_JOB)]), hash: "#/mend" });
+  assert.match(told.host.textContent, /No proposals have been published yet/);
+  assert.match(told.host.textContent, /1 of 2 tasks here has a published story/);
+  assert.match(told.host.textContent, /written before stories could carry proposals/);
+  assert.doesNotMatch(told.host.textContent, /none suggests a change/);
+});
+
+test("What to mend lists every published proposal at once", async () => {
+  const m = await mount({ proposals: published([proposal(JOB), elsewhere(proposal(OTHER_JOB)), unpublished("d".repeat(32))]), hash: "#/mend" });
+  const cards = all(m.host).filter((n) => (n.getAttribute("id") || "").startsWith("idea-"));
+  assert.equal(cards.length, 2);
+  assert.ok(tags(m.host, "h2").some((h) => h.textContent === "2 proposals"));
+  assert.doesNotMatch(m.host.textContent, /No proposals/);
+  assert.equal(m.calls.length, 0);
+});
+
+test("a missing, unreadable, malformed or partly read list of proposals never reads as none", async () => {
+  const wrong = published([proposal()]); wrong.contexts[0].record.recommendations[0].change = "<b>x</b>";
+  const short = published([unpublished(JOB)]); delete short.unread;
+  for (const [make, words] of [[() => null, /didn.t publish its list/], [() => Promise.reject(new Error("offline <x>")), /couldn.t be loaded: offline <x>/], [() => wrong, /didn.t pass its checks/], [() => short, /didn.t pass its checks/]]) {
+    const m = await mount({ proposals: make(), hash: "#/mend" });
+    assert.match(m.host.textContent, /Can.t tell whether there are proposals/);
+    assert.match(m.host.textContent, words);
+    assert.doesNotMatch(m.host.textContent, /No proposals/);
+    tags(m.host, "button").find((b) => /try again/i.test(b.textContent)).dispatch("click");
+    assert.equal(m.win.location.reloads, 1);
+  }
+  for (const partly of [published([unpublished(JOB, "canonical_source_unavailable")]), published([unpublished(JOB)], [JOB, OTHER_JOB])]) {
+    const m = await mount({ proposals: partly, hash: "#/mend" });
+    assert.match(m.host.textContent, /The reviews of 1 task couldn.t be read when this was built, so there may be some/);
+    assert.doesNotMatch(m.host.textContent, /No proposals have been published yet/);
+  }
+});
+
+test("a link to a proposal that isn't in this build says so", async () => {
+  const m = await mount({ proposals: published([unpublished(JOB)]), hash: `#/mend?session=${SESSION}&focus=${"4".repeat(16)}` });
+  assert.match(m.host.textContent, /The proposal this link points to isn.t in this build/);
+});
+
+test("a session on many tasks opens on its title, says its missing story once and starts with the record", async () => {
+  const jobs = Array.from({ length: 15 }, (_, i) => (i + 1).toString(16).padStart(32, "a"));
+  const f = facts({ jobs: jobs.map((job) => binding(job)) });
+  const m = await mount({ catalog: catalogOf([f]), details: [[SESSION, detail(f, { jobs: jobs.map((id) => ({ id, status: "done" })) })]] });
+  await m.go(`#/session/${SESSION}`);
+  const order = all(attr(m.host, "id", "main")[0]).filter((n) => ["A", "H1", "H2"].includes(n.tagName)).map((n) => n.textContent);
+  assert.equal(order.findIndex((x) => /on the loom/.test(x)), 1, "only the way back comes before the title");
+  const at = (words) => order.findIndex((x) => words.test(x));
+  assert.ok(at(/hour by hour/) < at(/Tasks it worked on/) && at(/Tasks it worked on/) < at(/What it was for/));
+  const text = m.host.textContent;
+  assert.equal(text.match(/reviewed story/gi).length, 1);
+  assert.match(text, /That goes for all 15 of its tasks/);
+  assert.doesNotMatch(text, /not reviewed yet|hasn.t been reviewed|isn.t written/i);
+  for (const job of jobs) assert.ok(links(m.host).includes(`#/sessions?task=${job}`), job);
+});
+
+test("a session row names two tasks and counts the rest", async () => {
+  const jobs = Array.from({ length: 15 }, (_, i) => (i + 1).toString(16).padStart(32, "a"));
+  const names = { jobs: jobs.map((job, i) => ({ job, name: `Task name ${i + 1}.` })) };
+  const m = await mount({ catalog: catalogOf([facts({ jobs: jobs.map((job) => binding(job)) })]), tasks: names });
+  const row = () => tags(m.host, "a").find((a) => a.getAttribute("href") === `#/session/${SESSION}`).textContent;
+  assert.match(row(), /Task name \d+\. · Task name \d+\. and 13 more/);
+  assert.equal(row().match(/Task name/g).length, 2);
+  await m.go(`#/sessions?task=${jobs[14]}`);
+  assert.match(row(), /Task name 15\./, "a task's own page keeps that task in the row");
+});
+
+test("the list of sessions can be searched by task and by code, beyond the rows shown", async () => {
+  const many = Array.from({ length: 30 }, (_, i) => facts({ jobs: i === 29 ? [binding()] : [], session: { id: session(i), host: "copilot-cli", ended: true, duration_ms: (i === 29 ? 4 : 5) * HOUR } }));
+  const m = await mount({ catalog: catalogOf(many) });
+  const rows = () => links(m.host).filter((h) => h?.startsWith("#/session/"));
+  assert.ok(!rows().includes(`#/session/${session(29)}`), "off the first page");
+  const box = tags(m.host, "input")[0];
+  const type = (value) => { box.value = value; box.dispatch("input"); };
+  type("DEVICE restore");
+  assert.deepEqual(rows(), [`#/session/${session(29)}`]);
+  assert.match(m.host.textContent, /1 of 30 sessions/);
+  type(session(3).slice(0, 8));
+  assert.deepEqual(rows(), [`#/session/${session(3)}`]);
+  type("nothing like this");
+  assert.equal(rows().length, 0);
+  assert.match(m.host.textContent, /No session matches “nothing like this”/);
+  type("");
+  assert.equal(rows().length, 24);
 });
 
 test("unavailable or malformed learning stays visible rather than becoming no changes", async () => {
@@ -557,28 +639,6 @@ test("the weave and task swatches give every period its actual elapsed width", a
   const reads = all(t.host).filter((n) => n.getAttribute("class") === "t-read");
   const last = reads.find((n) => num(n, "x") >= 3 - 1e-9);
   assert.ok(last && num(last, "width") <= 1000 / HOUR + 1e-9, "swatches keep the final second's width");
-});
-
-test("a linked session that can't be read is an error with retry, not an empty mending page", async () => {
-  let fail = true;
-  const good = bound(proposal());
-  const m = await mount({ readDetail: () => fail ? Promise.reject(new Error("offline <x>")) : Promise.resolve(good) });
-  await m.go(`#/mend?session=${SESSION}&focus=${"4".repeat(16)}`);
-  let text = m.host.textContent;
-  assert.match(text, /couldn.t load the linked session/i);
-  assert.ok(text.includes("offline <x>"));
-  assert.doesNotMatch(text, /No reviewed proposal/);
-  const retry = tags(m.host, "button").find((b) => /try again/i.test(b.textContent));
-  assert.ok(retry);
-  fail = false;
-  retry.dispatch("click"); await flush(); await flush();
-  text = m.host.textContent;
-  assert.doesNotMatch(text, /couldn.t load the linked session/i);
-  assert.ok(all(m.host).some((n) => n.getAttribute("id") === `idea-${"4".repeat(16)}`));
-  const broken = structuredClone(good); broken.numbers.activity_ms = 5;
-  const invalid = await mount({ details: [[SESSION, broken]] });
-  await invalid.go(`#/mend?session=${SESSION}`);
-  assert.match(invalid.host.textContent, /linked session.s record didn.t pass its checks/i);
 });
 
 test("a check shows its comparison, uncertainty, measurement state and every limitation", async () => {

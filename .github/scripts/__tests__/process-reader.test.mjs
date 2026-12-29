@@ -293,6 +293,27 @@ test("missing or malformed learning withholds only the learning view, never clai
   assert.throws(() => render("time", invalid), /learning.*invalid/i);
 });
 
+test("Time & waste says why figures are partial once, and a time before the start without a minus sign", () => {
+  const doc = learning();
+  const sentence = F.reasonCore("card_dates_shorter_than_work"), none = { state: "unavailable", reasons: ["not_labeled"] };
+  const part = { state: "partial", value: 1000, reasons: ["card_dates_shorter_than_work"], bound: "lower" };
+  doc.evolution.weeks = { state: "available", basis: "by_finish_week", week_basis: "iso_week_utc_monday_start",
+    tasks: [{ job: A, finish_date: { state: "measured", value: "2026-09-22", basis: "desk_card_updated", reasons: [] }, flow_efficiency: none, lead_time_ms: part, working_ms: part }],
+    unplaced: { n: 0, jobs: [], reasons: [] },
+    rows: [{ week: "2026-W39", starts_on: "2026-09-21", population: { n: 0, N: 1, of: "finished_tasks_in_week" }, jobs: [A], partial_tasks: 1,
+      date_counts: { measured: 1, before: 0, after: 0, unknown: 0 }, unsplit: { n: 0, reasons: [] }, lead_ms: part, working_ms: part, idle_ms: part,
+      production_ms: none, by_class_ms: {}, by_waste_ms: {}, idle_by_waited_on_ms: {}, agents_working_unlabeled_ms: part, not_labeled_ms: part,
+      flow_efficiency: { median: none, n: 0, N: 1 } }] };
+  assert.ok(L.validateLearning(doc).ok);
+  const text = render("time", doc).textContent.toLowerCase();
+  assert.equal(text.split(sentence.toLowerCase()).length - 1, 1);
+  assert.match(text, /this applies to every partial figure here/);
+  const early = learning();
+  early.findings[0].examples[0].start_ms = -447036;
+  assert.ok(L.validateLearning(early).ok);
+  assert.match(render("time", early).textContent, /[^−]7 minutes 27 seconds before task origin/);
+});
+
 test("unavailable and truncated issue collections cannot read as complete empty improvement lists", () => {
   for (const [verification, truncated, expected] of [
     ["unavailable", false, /improvement evidence.*unavailable|could not.*read.*improvement/i],

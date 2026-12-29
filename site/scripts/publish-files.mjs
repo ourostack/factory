@@ -116,6 +116,23 @@ export function readPulls(path) {
   }
 }
 
+// Every published proposal in one file, so What to mend can say how many there
+// are without opening each session. `unread` counts tasks whose review couldn't
+// be read or failed its checks: with any of those, an empty list isn't "none".
+export function proposalsDoc(jobs, contexts) {
+  const all = [...contexts.values()];
+  const stories = all.filter((doc) => doc.availability === "published");
+  return {
+    schema: "factory-proposals/1",
+    tasks: jobs.length,
+    unread: jobs.filter((job) => !contexts.has(job.id)).length +
+      all.filter((doc) => ["canonical_source_unavailable", "invalid_context"].includes(doc.reason)).length,
+    stories: stories.length,
+    stories_without_proposal_field: stories.filter((doc) => !Array.isArray(doc.record.recommendations)).length,
+    contexts: stories.filter((doc) => doc.record.recommendations?.length),
+  };
+}
+
 // Copies the data files and returns every published JSON file with its size.
 // `pulls` is readPulls' result (or null): each task's map file places its
 // pull requests through it.
@@ -165,7 +182,7 @@ export function publishData({ reports, dist, pulls = null }) {
   const copied = [];
   for (const [sub, depth] of [["jobs", 1], ["rollups", 0]]) {
     for (const rel of jsonFiles(join(reports, sub), depth)) {
-      if (sub === "rollups" && ["improvements.json", "overview.json", "learning.json"].includes(rel)) continue; // checked data twins only
+      if (sub === "rollups" && ["improvements.json", "overview.json", "learning.json", "proposals.json"].includes(rel)) continue; // checked data twins only
       const to = join(dist, sub, rel);
       mkdirSync(dirname(to), { recursive: true });
       const context = sub === "jobs" && /^[0-9a-f]{32}\.json$/.test(rel) ? contexts.get(rel.slice(0, -5)) : null;
@@ -185,6 +202,11 @@ export function publishData({ reports, dist, pulls = null }) {
   // One projection is the source of both twins. Never publish a stale reports
   // queue over the freshly checked main-branch queue in data.json.
   if (existsSync(dataPath)) {
+    if (Array.isArray(data.jobs)) {
+      mkdirSync(join(dist, "rollups"), { recursive: true });
+      writeFileSync(join(dist, "rollups", "proposals.json"), JSON.stringify(proposalsDoc(data.jobs, contexts)), "utf8");
+      copied.push("rollups/proposals.json");
+    }
     if (learning !== undefined) {
       const path = join(dist, "rollups", "learning.json");
       mkdirSync(dirname(path), { recursive: true });
@@ -276,6 +298,7 @@ const GROUPS = [
   { title: "Step 1, follow a task: each task's answer", match: (p) => p === "rollups/tasks.json", what: () => "one row per task, keyed by `job`: its lead time, working time, idle time and its split by what it waited on (`waiting_by_waited_on_ms`), top causes and longest wait, as stated numbers in milliseconds (keys and codes, not the page's sentences; reasons.json gives the words), plus the store's `name` (null for a private task), `finish_order`, `finish_group`, `finish_basis` and `finish_date` (the UTC day the task finished, and the basis it rests on), and Desk's lifecycle `clocks` (production, recorded working inside production, production not recorded as active, request to delivery, queue, and production periods; see Lifecycle clocks above)" },
   { title: "Step 1, follow a task: one task's map", match: (p) => /^map\/[^/]+\.json$/.test(p), what: (p) => `the work bursts, waits, card status changes, operator prompts (each with its why), the waits before them, and pull requests with their opened and merged times on the task clock, of task ${p.slice(4, 12)}: what its value stream map draws; every time is an offset on the task clock (factory.site.map/2), and each operator prompt's \`day\` is its UTC day where a measured clock anchor ties the task to the calendar, else null; each pull request time states whether it is measured or partial (and which way), and is not placed when the task's clock anchor may be off by more than 15 minutes, the gap that splits two work bursts, or rests on one pull request nothing confirms (anchor_unconfirmed)` },
   { title: "Reviewed task explanations", match: (p) => /^context\/[0-9a-f]{32}\.json$/.test(p), what: () => "factory-task-context/1 projection of context/1 or context/2: current-source-checked public purpose, observed work, prerequisite Waiting, resumption and result, with reviewed evidence-linked proposals when published; separate privacy review, confidence and exact public evidence anchors. Null placements remain unknown. This explains context, not measured waiting duration, waste, savings or acceptance." },
+  { title: "Every published proposal", match: (p) => p === "rollups/proposals.json", what: () => "factory-proposals/1: contexts[] holds the full reviewed explanation of each task with at least one proposal (record.recommendations[]); tasks, stories and unread are plain counts. An empty contexts[] means no proposal is published only when unread is 0; stories_without_proposal_field counts stories written before proposals existed, where whether there was an idea is unknown" },
   { title: "Step 1, follow a task: one task's timeline", match: (p) => /^jobs\/[^/]+\.json$/.test(p), what: (p) => `the timeline and measures of task ${p.slice(5, 13)}` },
   { title: "Step 1, follow a task: one session in detail", match: (p) => /^jobs\/[^/]+\/[^/]+\.json$/.test(p), what: (p) => `one session of task ${p.slice(5, 13)}` },
   { title: "Step 2, compare tasks", match: (p) => p === "rollups/stackup.json", what: () => "one row per task: its lead time split into working time by the evaluator's labels and waiting (idle time) by what it waited on; what each bar of the stack-up draws, with each task's lifecycle `clocks` for the production and request modes (their sums are task exposure, not factory time)" },

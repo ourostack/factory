@@ -107,16 +107,31 @@
     const details = (title, ...children) => {
       const d = el("details", "reader-details"); d.append(el("summary", null, title), ...children); return d;
     };
-    const figure = (value, kind = "hours") => F.render(doc, value, kind, { flag: "short" });
+    const figure = (value, kind = "hours", noted = false) => F.render(doc, value, kind, { flag: "short", noted });
     const fact = (parent, label, value) => {
       const div = el("div"), dd = el("dd");
       dd.append(value); div.append(el("dt", null, label), dd); parent.append(div);
     };
-    const figures = (rows) => {
+    const figures = (rows, noted = false) => {
       const dl = el("dl", "reader-figures");
-      for (const [label, value, kind] of rows) fact(dl, label, figure(value, kind));
+      for (const [label, value, kind] of rows) fact(dl, label, figure(value, kind, noted));
       return dl;
     };
+    // Why a group of figures is partial: each reason once, naming the figures it applies to.
+    function partialNote(rows) {
+      const partial = rows.filter(([, value]) => value.state === "partial"), why = new Map();
+      for (const [label, value] of partial) {
+        const reasons = value.reasons.map(F.reasonCore), full = F.describe(value, "hours").reason;
+        if (value.bound !== "lower" && value.bound !== "upper" && value.bound_reason !== "bound_not_moved") reasons.push("whether the true figure is higher or lower isn't known");
+        else if (value.bound_reason === "bound_not_moved" && full) reasons.push(F.reasonText(value.bound_reason));
+        for (const reason of new Set(reasons)) why.set(reason, [...(why.get(reason) || []), label]);
+      }
+      if (!why.size) return null;
+      const list = el("ul");
+      for (const [reason, labels] of why) list.append(el("li", null, `${reason[0].toUpperCase()}${reason.slice(1)}. ${labels.length === partial.length ? "This applies to every partial figure here." : `This applies to: ${labels.join("; ")}.`}`));
+      const note = el("div", "partial-note"); note.append(p("Why figures here are marked partial:"), list);
+      return note;
+    }
     const validate = (learning) => { if (!L.validateLearning(learning).ok) throw new TypeError("learning_projection_invalid"); };
     const jsonLink = (path = "rollups/learning.json", label = "Read the same evidence as JSON") => {
       const a = el("a", null, label); a.href = path; return a;
@@ -291,7 +306,7 @@
       return card;
     }
     function offset(ms) {
-      return `${ms < 0 ? "−" : ""}${words(m(Math.abs(ms)))} ${ms < 0 ? "before" : "after"} task origin`;
+      return `${words(m(Math.abs(ms)))} ${ms < 0 ? "before" : "after"} task origin`;
     }
     function resultCard(row, issues, full = false) {
       const card = el("article", "reader-improvement"); card.dataset.ref = row.ref;
@@ -512,15 +527,17 @@
       const draw = (w) => {
         content.replaceChildren();
         if (!w) { content.append(p("No finish-week breakdown is published. Production time is unavailable at this aggregate; it is not replaced by recorded elapsed.")); return; }
+        const main = [["Recorded elapsed · task exposure", w.lead_ms, "hours"], ["Recorded working", w.working_ms, "hours"],
+          ["Recorded interruptions", w.idle_ms, "hours"], ["Value-adding · evaluator", w.by_class_ms.value || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
+          ["Necessary support · evaluator", w.by_class_ms.support || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
+          ["Corrective work · evaluator", w.by_waste_ms.defects || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
+          ["Work not yet labeled", w.not_labeled_ms, "hours"]];
+        const other = [...Object.entries(w.by_waste_ms).map(([key, f]) => [CLASS[key], f]), ["Agents working, not labeled", w.agents_working_unlabeled_ms]];
         content.append(p(`${w.week}: ${count(w.population.n)} fully readable, finished and labeled of ${count(w.population.N)} considered tasks. Production time unavailable in this weekly rollup; the distinct recorded-window clock follows.`),
-          figures([["Recorded elapsed · task exposure", w.lead_ms, "hours"], ["Recorded working", w.working_ms, "hours"],
-            ["Recorded interruptions", w.idle_ms, "hours"], ["Value-adding · evaluator", w.by_class_ms.value || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
-            ["Necessary support · evaluator", w.by_class_ms.support || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
-            ["Corrective work · evaluator", w.by_waste_ms.defects || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
-            ["Work not yet labeled", w.not_labeled_ms, "hours"]]));
-        const rows = [...Object.entries(w.by_waste_ms).map(([key, f]) => [CLASS[key], figure(f)]),
-          ["Agents working, not labeled", figure(w.agents_working_unlabeled_ms)]];
-        content.append(details("Other classified work and unclassified work", tableOf(["Classification", "Recorded time"], rows)),
+          figures(main, true));
+        const note = partialNote([...main, ...other]);
+        if (note) content.append(note);
+        content.append(details("Other classified work and unclassified work", tableOf(["Classification", "Recorded time"], other.map(([label, f]) => [label, figure(f, "hours", true)]))),
           p("Acceptance waits sit outside production. Classified work stays inside working time; interruptions are a separate clock split.", "chart-caption"));
       };
       if (weeks.length > 1) {

@@ -3,12 +3,12 @@
 // recommendations or check results; it reads what the build published.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("./session-data.js"), require("./learning.js"), require("./format.js"));
+    module.exports = factory(require("./session-data.js"), require("./learning.js"), require("./format.js"), require("./task-context.js"));
   } else {
-    root.FactoryLoom = factory(root.FactorySessionData, root.FactoryLearning, root.FactoryFormat);
+    root.FactoryLoom = factory(root.FactorySessionData, root.FactoryLearning, root.FactoryFormat, root.FactoryTaskContext);
     if (typeof document !== "undefined" && document.getElementById("loom")) root.FactoryLoom.boot(root);
   }
-})(typeof self !== "undefined" ? self : this, function (SessionData, Learning, Format) {
+})(typeof self !== "undefined" ? self : this, function (SessionData, Learning, Format, TaskContext) {
   "use strict";
   const SVG = "http://www.w3.org/2000/svg";
   const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -218,6 +218,18 @@
       observed: ctx.record.events.filter((e) => rec.observations.includes(e.id)),
     }));
   }
+  // Read once at the build, checked again here. Only a well-formed file can say there are none.
+  function readProposals(read) {
+    if (!read.ok) return { kind: "error", text: read.e && typeof read.e.message === "string" ? read.e.message : String(read.e) };
+    const doc = read.v;
+    if (doc === null || doc === undefined) return { kind: "none" };
+    const whole = (n) => Number.isSafeInteger(n) && n >= 0;
+    if (typeof doc !== "object" || doc.schema !== "factory-proposals/1" || !Array.isArray(doc.contexts) || !TaskContext ||
+        ![doc.tasks, doc.unread, doc.stories, doc.stories_without_proposal_field].every(whole) || doc.stories + doc.unread > doc.tasks ||
+        doc.contexts.length + doc.stories_without_proposal_field > doc.stories ||
+        doc.contexts.some((c) => !TaskContext.validateTaskContext(c).ok || !proposalsOf(c).length)) return { kind: "invalid" };
+    return { kind: "ok", doc, list: doc.contexts.flatMap(proposalsOf) };
+  }
   const durationOf = (d) => d.numbers.duration_ms.state === "unavailable" ? null : d.numbers.duration_ms.value;
   function uncaptured(d) {
     const rows = d.bins.rows;
@@ -233,7 +245,7 @@
     const { el, svg, put } = kit(doc);
     const reduced = () => !!(win && win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const state = { namesSource: { kind: "loading" }, catalog: null, catalogError: null, rows: new Map(), names: new Map(), learning: { kind: "loading" },
-      details: new Map(), loaded: new Map(), shown: PAGE, seq: 0 };
+      proposals: { kind: "loading" }, details: new Map(), loaded: new Map(), shown: PAGE, query: "", seq: 0 };
 
     // chrome
     const main = el("main", { id: "main", tabindex: "-1", class: "loom-main" });
@@ -266,7 +278,8 @@
 
     const settle = (value) => Promise.resolve(typeof value === "function" ? value() : value).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }));
     const message = (e) => (e && typeof e.message === "string" ? e.message : String(e));
-    const ready = Promise.all([settle(options.catalog), settle(options.learning), settle(options.tasks), settle(options.health)]).then(([c, l, t, h]) => {
+    const ready = Promise.all([settle(options.catalog), settle(options.learning), settle(options.tasks), settle(options.health), settle(options.proposals)]).then(([c, l, t, h, p]) => {
+      state.proposals = readProposals(p);
       state.health = h.ok ? h.v : null;
       if (!c.ok) state.catalogError = { kind: "error", text: message(c.e) };
       else if (!SessionData || !SessionData.validateSessionCatalog(c.v).ok) state.catalogError = { kind: "invalid" };
@@ -464,18 +477,19 @@
       }));
       return el("span", { class: "bolt-strip woven", style: "--w:100%" }, box);
     }
-    function associations(row) {
+    // Two names are enough to recognise a session by; its own page lists them all.
+    function associations(row, first) {
       if (!row.jobs.length) return el("span", { class: "assoc none" }, "No task association listed");
-      return row.jobs.map((job, i) => [i ? el("span", { class: "sep" }, " · ") : null,
-        el("span", { class: "assoc" }, taskLabel(job))]);
+      const rank = (job) => job === first ? 0 : taskName(job) ? 1 : 2;
+      const jobs = [...row.jobs].sort((a, b) => rank(a) - rank(b)), rest = jobs.length - 2;
+      return [jobs.slice(0, 2).map((job, i) => [i ? el("span", { class: "sep" }, " · ") : null, el("span", { class: "assoc" }, taskLabel(job))]),
+        rest > 0 ? el("span", { class: "more-tasks" }, ` and ${count(rest)} more`) : null];
     }
-    function shelfItem(row, i, longest, woven) {
+    function shelfItem(row, i, longest, woven, job) {
       return el("li", { class: "bolt", style: `--i:${Math.min(i, 24)}` },
         el("a", { href: `#/session/${row.id}`, class: "bolt-link" },
-          el("span", { class: "bolt-name" }, el("code", {}, shortId(row.id)), " ", host(row.host),
-            row.ended ? null : el("span", { class: "pill" }, "end not recorded"),
-            row.jobs.length > 1 ? el("span", { class: "shared" }, `${row.jobs.length} tasks`) : null),
-          el("span", { class: "bolt-tasks" }, el("span", { class: "visually-hidden" }, "Task associations: "), associations(row)),
+          el("span", { class: "bolt-name" }, el("span", { class: "visually-hidden" }, "Task associations: "), associations(row, job)),
+          el("span", { class: "bolt-by" }, host(row.host), row.ended ? null : el("span", { class: "pill" }, "end not recorded")),
           woven || bolt(row, longest),
           el("span", { class: "bolt-caption" }, sentence(row))));
     }
@@ -498,13 +512,25 @@
       const unlisted = sorted.filter((r) => !r.jobs.length).length;
       const list = el("ol", { class: "shelf", "aria-label": "Sessions, longest first" });
       const more = el("button", { type: "button", class: "ghost" });
+      const found = el("p", { class: "muted found", role: "status" });
+      const box = el("input", { type: "search", id: "find", autocomplete: "off", spellcheck: "false", value: state.query });
+      // Every word has to match a task's name, the agent's app, or the start of a session or task code.
+      const matching = () => {
+        const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
+        return words.length ? sorted.filter((r) => {
+          const text = [host(r.host), ...r.jobs.map(taskLabel)].join(" ").toLowerCase();
+          return words.every((w) => text.includes(w) || r.id.startsWith(w) || r.jobs.some((j) => w.length > 5 && j.startsWith(w)));
+        }) : sorted;
+      };
       const fill = () => {
-        list.replaceChildren(...sorted.slice(0, state.shown).map((r, i) => shelfItem(r, i, longest)));
-        const left = sorted.length - state.shown;
+        const rows = matching(), left = rows.length - state.shown;
+        list.replaceChildren(...rows.slice(0, state.shown).map((r, i) => shelfItem(r, i, longest)));
+        found.textContent = !state.query.trim() ? "" : rows.length ? `${count(rows.length)} of ${plural(sorted.length, "session")}` : `No session matches “${state.query.trim()}”. Try part of a task’s name, or the start of a session’s code.`;
         if (left > 0) { more.removeAttribute("hidden"); more.textContent = `Show ${Math.min(PAGE, left)} more of ${count(left)}`; }
         else more.setAttribute("hidden", "");
       };
       more.addEventListener("click", () => { state.shown += PAGE; fill(); });
+      box.addEventListener("input", () => { state.query = box.value; state.shown = PAGE; fill(); });
       fill();
       // Sessions first: a short hero, the key the strips need, then the shelf itself.
       // Orientation and the task directory follow the first strips instead of preceding them.
@@ -517,6 +543,7 @@
             el("ul", { class: "legend compact", "aria-label": "Key" },
               el("li", {}, el("span", { class: "chip weft" }, svg("svg", { "aria-hidden": "true", focusable: "false" }, svg("rect", { width: "100%", height: "100%", fill: "url(#loom-weft)" }))), "Recorded activity"),
               el("li", {}, el("span", { class: "chip hatch" }), "No captured interval"))),
+          el("div", { class: "find" }, el("label", { for: "find" }, "Find by task or code"), box, found),
           list, more),
         el("aside", { class: "aside-note" },
           el("p", {}, "Bare, cross-hatched canvas means no captured interval. That doesn’t show nothing happened, and it is never counted as a loss. Open a session to see its weave hour by hour, what was reviewed about it, and what could change."),
@@ -551,7 +578,7 @@
         el("p", { class: "disclosure", role: "note" }, `Woven from ${woven.size} of ${rows.length} session records on this task (the longest first)`,
           failed ? `; ${plural(failed, "record")} couldn’t be read` : "", rows.length > SCAN ? ". Open any other session for its weave." : "."),
         legend(),
-        el("ol", { class: "shelf" }, rows.map((r, i) => shelfItem(r, i, longest, woven.has(r.id) ? swatch(woven.get(r.id)) : null))));
+        el("ol", { class: "shelf" }, rows.map((r, i) => shelfItem(r, i, longest, woven.has(r.id) ? swatch(woven.get(r.id)) : null, job))));
     }
 
     // ---------- one session ----------
@@ -573,26 +600,26 @@
       const loom = weave(d, episodes);
       const h1 = reviewed.length
         ? el("h1", { class: "display" }, reviewed[0].record.heading)
-        : el("h1", { class: "display" }, dur === null ? "A session of unrecorded length. " : `${span(dur)} on the loom. `,
-          el("em", {}, "What it was for hasn’t been reviewed yet."));
-      const otherTasks = d.bindings.items.map((b) => b.job);
+        : el("h1", { class: "display" }, dur === null ? "A session of unrecorded length." : `${span(dur)} on the loom.`);
+      // With nothing reviewed, the record leads and the missing story is said once, after it.
+      const bare = !proposals.length && !d.contexts.some(published);
       return el("div", { class: "page page-session" },
-        el("nav", { class: "crumbs", "aria-label": "Back" }, el("a", { href: "#/", class: "back" }, "← All sessions"),
-          otherTasks.map((job) => el("a", { href: `#/sessions?task=${job}`, class: "back" }, `Sessions on ${taskLabel(job)}`))),
+        el("nav", { class: "crumbs", "aria-label": "Back" }, el("a", { href: "#/", class: "back" }, "← All sessions")),
         el("p", { class: "eyebrow" }, "Session ", el("code", { title: id }, shortId(id)), ` · ${host(d.session.host)} · `,
           d.session.models.length ? d.session.models.join(", ") : "model not recorded", ` · ${open ? "end not recorded" : "ended"}`),
         h1,
         reviewed.length ? el("p", { class: "h1-note" }, tag("reviewed"), " ", tag("task"),
           ` The reviewed heading of the task this session worked on${reviewed.length > 1 ? `; it also has reviewed steps on ${plural(reviewed.length - 1, "other task")}` : ""}.`) : null,
         ledger(d),
-        inShort(d, id, reviewed, proposals),
-        tasksWorked(d),
-        story(d, id, episodes, loom),
+        bare ? null : [inShort(d, id, reviewed, proposals), tasksWorked(d), story(d, id, episodes, loom)],
         el("section", { class: "weave-sec", "aria-labelledby": "wv-h" },
           head("wv-h", "What it did, hour by hour", "Each thread is one kind of recorded activity; a thicker thread means more of that period was covered. Threads overlap, so a column is not split between them. Hover, tap, or focus the weave and use the arrow keys. ", tag("recorded")),
           loom.node, loom.readout, loom.table),
+        bare ? tasksWorked(d) : null,
         returns(d),
         edges(d, proposals),
+        bare ? el("section", { class: "story", "aria-labelledby": "st-h" },
+          head("st-h", "What it was for", "The record above shows what happened, not why. "), missing(d)) : null,
         sourcesOf(d, id));
     }
     function ledger(d) {
@@ -663,23 +690,35 @@
         })));
     }
 
-    function unwritten(title, text) {
+    // Everything about this session with no published story, in one statement however many tasks it had.
+    function missing(d) {
+      const tasks = d.contexts.filter((c) => !published(c)), why = new Map();
+      for (const c of tasks) {
+        const text = c.availability === "withheld" && !c.reason ? "A review exists but is withheld from the public page." : UNWRITTEN[c.reason] || UNWRITTEN.not_published;
+        why.set(text, [...(why.get(text) || []), c.job]);
+      }
+      let title, body = null;
+      if (unbound(d)) title = "This session isn’t bound to any task, so there’s no reviewed story to attach to it.";
+      else if (!d.bindings.items.length) {
+        title = "No reviewed story can be attached while its task associations are unknown.";
+        body = el("p", {}, bindingNote(d.bindings));
+      } else if (!why.size) return null;
+      else if (why.size === 1) {
+        const [text, jobs] = [...why][0];
+        title = text;
+        if (d.contexts.length > 1) body = el("p", {}, jobs.length === d.contexts.length ? `That goes for all ${count(jobs.length)} of its tasks.` : ["That goes for ", names(jobs), "."]);
+      } else {
+        title = tasks.length === d.contexts.length ? "None of its tasks has a story here." : "Some of its tasks have no story here.";
+        body = el("ul", {}, [...why].map(([text, jobs]) => el("li", {}, names(jobs), `: ${text}`)));
+      }
       return el("div", { class: "unwritten" },
         el("div", { class: "unwritten-page", "aria-hidden": "true" }, el("span"), el("span"), el("span"), el("span")),
-        el("div", {}, el("p", { class: "unwritten-t" }, title), text ? el("p", {}, text) : null,
-          el("p", { class: "muted" }, "Until a reviewed, privacy-checked story and an evidence-linked recommendation are published, this page can only show what was recorded. The weave below is real; the story is not written yet.")));
+        el("div", {}, el("p", { class: "unwritten-t" }, title), body));
     }
+    const names = (jobs) => jobs.length > 3 ? `${plural(jobs.length, "task")}` : jobs.map((job, i) => [i ? "; " : "", taskLabel(job)]);
     function story(d, id, episodes, loom) {
       const sec = el("section", { class: "story", "aria-labelledby": "st-h" },
         head("st-h", "Why it did it", "Reviewed steps are pinned where their evidence sits. A pin is not a duration, and the gap between pins is not time spent. ", tag("reviewed")));
-      if (unbound(d)) {
-        sec.append(unwritten("This session isn’t bound to any task, so there’s no reviewed story to attach to it.", null));
-        return sec;
-      }
-      if (!d.bindings.items.length) {
-        sec.append(unwritten("No reviewed story can be attached while its task associations are unknown.", bindingNote(d.bindings)));
-        return sec;
-      }
       if (episodes.length) {
         const buttons = [];
         const list = el("ol", { class: "chapter-list" }, episodes.map((ep, i) => {
@@ -713,11 +752,10 @@
           if (ctx.record.coverage.state !== "measured") {
             sec.append(el("p", { class: "story-note" }, `The review covers part of ${label}${ctx.record.coverage.omitted_events ? `; ${plural(ctx.record.coverage.omitted_events, "step")} omitted` : ""}.`));
           }
-        } else {
-          const text = ctx.availability === "withheld" && !ctx.reason ? "A review exists but is withheld from the public page." : UNWRITTEN[ctx.reason] || UNWRITTEN.not_published;
-          sec.append(unwritten(`The story for ${label} isn’t written here.`, text));
         }
       }
+      const rest = missing(d);
+      if (rest) sec.append(rest);
       return sec;
     }
 
@@ -921,7 +959,6 @@
     }
 
     // ---------- what to mend ----------
-    const tried = new Set();
     function proposalCard(p, focusId) {
       const r = p.rec;
       const seen = [...p.sessions];
@@ -943,60 +980,29 @@
       for (const k of Array.from(node.children || [])) { const f = k.getAttribute ? byId(k, id) : null; if (f) return f; }
       return null;
     }
-    function linkedProblem(linked, retry) {
-      if (!linked) return null;
-      if (!linked.known) return el("p", { class: "problem", role: "note" }, `The linked session ${shortId(linked.id)} isn’t in this build’s session catalog, so its proposals can’t be read here.`);
-      if (linked.res.ok) return null;
-      return el("div", { class: "problem", role: "alert" },
-        el("p", {}, linked.res.kind === "invalid" ? `The linked session’s record didn’t pass its checks, so no proposal is read from it.`
-          : `Couldn’t load the linked session’s record: ${linked.res.text}`),
-        el("p", {}, el("button", { type: "button", class: "ghost", onclick: retry }, "Try again"), " ",
-          el("a", { href: `#/session/${linked.id}` }, `Open session ${shortId(linked.id)}`)));
-    }
-    function proposalsSection(focusId, linked) {
+    function proposalsSection(focusId) {
+      const { kind, text, doc: file, list } = state.proposals;
+      const reload = () => el("button", { type: "button", class: "ghost", onclick: () => win.location.reload() }, "Try again");
       const sec = el("section", { class: "mend-proposals", "aria-labelledby": "mp-h" });
-      let status = null;
-      const fill = () => {
-        const bound = order(state.catalog.sessions.filter((r) => r.jobs.length));
-        const searched = bound.filter((r) => state.loaded.has(r.id)).length;
-        const found = new Map();
-        for (const d of state.loaded.values()) for (const p of d.contexts.flatMap(proposalsOf)) found.set(`${p.job}:${p.rec.id}`, p);
-        const left = bound.filter((r) => !state.loaded.has(r.id) && !tried.has(r.id));
-        const button = left.length ? el("button", { type: "button", class: "ghost" }, `Look through the next ${plural(Math.min(SCAN, left.length), "session record")}`) : null;
-        status = el("p", { class: "disclosure", role: "status", tabindex: "-1" },
-          `Searched ${searched} of ${bound.length} bound session records in this build`, tried.size ? ` (${plural(tried.size, "record")} couldn’t be read)` : "",
-          `; ${plural(found.size, "reviewed proposal")} found. Proposals live in reviewed task stories, so they are read session by session, never all at once.`);
-        if (button) {
-          button.addEventListener("click", async () => {
-            button.setAttribute("disabled", "");
-            const next = left.slice(0, SCAN);
-            const results = await Promise.all(next.map((r) => detail(r.id)));
-            results.forEach((res, i) => { if (!res.ok) tried.add(next[i].id); });
-            fill();
-            status.focus();
-          });
-        }
-        const failed = linked && linked.known && !linked.res.ok;
-        const retry = async (e) => {
-          if (e && e.currentTarget) e.currentTarget.setAttribute("disabled", "");
-          state.details.delete(linked.id);
-          linked.res = await detail(linked.id);
-          fill();
-          const card = focusId ? byId(sec, `idea-${focusId}`) : null;
-          (card || status).setAttribute("tabindex", "-1");
-          (card || status).focus();
-        };
-        put(sec,
-          head("mp-h", "Reviewed proposals", "Each comes from a reviewed task story and cites the steps it noticed. Shipping a change and the change helping are different marks, so each card carries both. ", tag("idea")),
-          linkedProblem(linked, retry),
-          status,
-          found.size ? el("ol", { class: "notes" }, [...found.values()].map((p) => proposalCard(p, focusId)))
-            : failed ? null
-              : el("p", { class: "story-note" }, "No reviewed proposal in the session records searched so far. That is not the same as having nothing to change."),
-          button);
-      };
-      fill();
-      return sec;
+      if (kind !== "ok") {
+        return put(sec, head("mp-h", "Can’t tell whether there are proposals"), el("div", { class: "problem", role: "alert" },
+          el("p", {}, kind === "none" ? "This build didn’t publish its list of proposals." : kind === "invalid" ? "The list of proposals didn’t pass its checks, so nothing is shown from it." : `The list of proposals couldn’t be loaded: ${text}`),
+          el("p", {}, reload())));
+      }
+      const unread = file.unread ? `The reviews of ${plural(file.unread, "task")} couldn’t be read when this was built, so there may be ${list.length ? "more" : "some"}.` : null;
+      const recent = file.stories - file.stories_without_proposal_field;
+      const older = file.stories_without_proposal_field ? `${count(file.stories_without_proposal_field)} of the published stories ${file.stories_without_proposal_field === 1 ? "was" : "were"} written before stories could carry proposals.` : null;
+      const lost = focusId && !list.some((p) => p.rec.id === focusId) ? el("p", { class: "problem", role: "note" }, "The proposal this link points to isn’t in this build.") : null;
+      if (!list.length) {
+        return put(sec, head("mp-h", file.unread ? "No proposals found" : "No proposals have been published yet"), lost,
+          el("p", { class: "story-note" }, "A proposal comes from the reviewed story of a task. ",
+            file.stories ? `${count(file.stories)} of ${plural(file.tasks, "task")} here ${file.stories === 1 ? "has" : "have"} a published story${recent === file.stories ? ", and none suggests a change" : recent ? `, and the ${count(recent)} that could suggest a change ${recent === 1 ? "doesn’t" : "don’t"}` : ""}. ` : `None of the ${plural(file.tasks, "task")} here has a published story yet. `,
+            older, older ? " " : null, unread));
+      }
+      return put(sec,
+        head("mp-h", plural(list.length, "proposal"), "Each comes from a reviewed task story and cites the steps it noticed. Shipping a change and the change helping are different marks, so each card carries both. ", tag("idea")),
+        lost, unread || older ? el("p", { class: "disclosure" }, unread, unread && older ? " " : null, older) : null,
+        el("ol", { class: "notes" }, list.map((p) => proposalCard(p, focusId))));
     }
     // Said once above the cards. A lone card has nothing to share, so it keeps its own.
     const finished = (r) => r.status === "checked";
@@ -1060,15 +1066,12 @@
       }
       return sec;
     }
-    async function mend(route) {
-      // The explicitly linked session is read first; its outcome is shown, never folded into an empty scan.
-      const linked = route.session ? { id: route.session, known: state.rows.has(route.session), res: null } : null;
-      if (linked && linked.known) linked.res = await detail(linked.id);
+    function mend(route) {
       const page = el("div", { class: "page page-mend" },
         el("p", { class: "eyebrow" }, "Noticed → Try → Check"),
         el("h1", { class: "display" }, "What to mend ", el("em", {}, "next.")),
         el("p", { class: "lede" }, "Each card runs the same loop: what was noticed, one change to try, and what would show whether it helped. Nothing here claims time saved or a proven cause."),
-        proposalsSection(route.focus, linked), checksSection());
+        proposalsSection(route.focus), checksSection());
       return [page, route.focus ? byId(page, `idea-${route.focus}`) : null];
     }
 
@@ -1113,7 +1116,7 @@
         const row = rows && Array.isArray(rows.sessions) ? rows.sessions.find((r) => r.id === id) : null;
         return json(row ? row.detail : `sessions/${id}.json`);
       },
-      learning: optional("rollups/learning.json"), tasks: optional("rollups/tasks.json"), health: optional("health.json"),
+      learning: optional("rollups/learning.json"), tasks: optional("rollups/tasks.json"), health: optional("health.json"), proposals: optional("rollups/proposals.json"),
     });
   }
   return { mountLoom, legacyTarget, parseRoute, boot };

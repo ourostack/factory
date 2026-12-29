@@ -20,7 +20,9 @@ This store makes the software-production process visible to the people and agent
 
 ## Follow the process, not an activity scoreboard
 
-The site has four starting points: **Overview** explains the current process evidence and its history; **Time & waste** connects observations to concrete task periods; **Improvements** follows problems through changes and current checks; **Tasks** tells each task's whole team story. Comparisons and worker timelines provide deeper evidence. Existing task, session, comparison, cause and action links still work.
+The site opens on **Sessions**, a searchable list of every published session, longest first. **What to mend** lists the published proposals and what later checks found about earlier changes. **How to read this** explains the words and the drawing.
+
+**Detailed evidence**, in the same menu, has four views: **Overview** explains the current process evidence and its history; **Time & waste** connects observations to concrete task periods; **Improvements** follows problems through changes and current checks; **Tasks** tells each task's whole team story. Comparisons and worker timelines provide deeper evidence. Existing task, session, comparison, cause and action links still work.
 
 A recorded delay is not automatically waste. An evaluator's classification is not a host observation. Work on another task is not proof of lost factory capacity, and overlapping task windows are task exposure, not unique factory time. Production episodes, recorded activity and acceptance waits remain separate clocks.
 
