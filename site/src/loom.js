@@ -3,12 +3,12 @@
 // recommendations or check results; it reads what the build published.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("./session-data.js"), require("./learning.js"));
+    module.exports = factory(require("./session-data.js"), require("./learning.js"), require("./format.js"));
   } else {
-    root.FactoryLoom = factory(root.FactorySessionData, root.FactoryLearning);
+    root.FactoryLoom = factory(root.FactorySessionData, root.FactoryLearning, root.FactoryFormat);
     if (typeof document !== "undefined" && document.getElementById("loom")) root.FactoryLoom.boot(root);
   }
-})(typeof self !== "undefined" ? self : this, function (SessionData, Learning) {
+})(typeof self !== "undefined" ? self : this, function (SessionData, Learning, Format) {
   "use strict";
   const SVG = "http://www.w3.org/2000/svg";
   const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -44,7 +44,7 @@
     no_intervals: "no intervals were recorded", host_records_partly: "the host records this only partly",
     interval_outside_session_clock: "some intervals fell outside the session clock", log_truncated: "the log was cut short",
     source_unreadable: "the source couldn’t be read", field_absent: "the field is absent", withheld_public: "withheld from the public record",
-    desk_public: "withheld from the public record", session_open: "the session was still open", not_recorded: "not recorded",
+    desk_public: "withheld from the public record", session_open: "the session’s end wasn’t recorded", not_recorded: "not recorded",
     returns_truncated: "the history was cut short", returns_unreadable: "some entries couldn’t be read",
   };
   const MEASURES = {
@@ -266,7 +266,8 @@
 
     const settle = (value) => Promise.resolve(typeof value === "function" ? value() : value).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }));
     const message = (e) => (e && typeof e.message === "string" ? e.message : String(e));
-    const ready = Promise.all([settle(options.catalog), settle(options.learning), settle(options.tasks)]).then(([c, l, t]) => {
+    const ready = Promise.all([settle(options.catalog), settle(options.learning), settle(options.tasks), settle(options.health)]).then(([c, l, t, h]) => {
+      state.health = h.ok ? h.v : null;
       if (!c.ok) state.catalogError = { kind: "error", text: message(c.e) };
       else if (!SessionData || !SessionData.validateSessionCatalog(c.v).ok) state.catalogError = { kind: "invalid" };
       else {
@@ -306,8 +307,9 @@
       }
       return state.details.get(id);
     }
-    // Open sessions first, then the longest; unknown lengths last.
-    const order = (rows) => [...rows].sort((a, b) => (a.ended - b.ended) ||
+    // The longest first; unknown lengths last. A session with no recorded end isn't
+    // necessarily running: many only stopped being recorded.
+    const order = (rows) => [...rows].sort((a, b) =>
       ((b.duration_ms.state === "unavailable" ? -1 : b.duration_ms.value) - (a.duration_ms.state === "unavailable" ? -1 : a.duration_ms.value)) ||
       a.id.localeCompare(b.id));
     const taskName = (job) => state.names.get(job) || null;
@@ -316,6 +318,16 @@
       if (source === "ok") return taskName(job) || `Unnamed task ${job.slice(0, 8)}`;
       return `Task ${job.slice(0, 8)}${source === "none" ? "" : " (name not loaded)"}`;
     };
+    // Old sessions must not read as current ones, and an unreadable health record must not read as a fresh one.
+    function arrivalNotice() {
+      const a = Format.arrival(state.health, Date.now());
+      if (a.state === "arriving") return null;
+      const more = el("a", { href: "evidence.html#/store" }, "Data health");
+      return a.state === "stopped"
+        ? el("div", { class: "problem arrival-notice", role: "note" }, el("p", {}, el("strong", {}, "New sessions have stopped arriving."),
+          " None for over seven days, so nothing here is current. ", more))
+        : el("p", { class: "disclosure arrival-notice", role: "note" }, `Can’t tell whether new sessions are still arriving: ${a.reason}. `, more);
+    }
     function namesNotice() {
       const source = state.namesSource;
       if (source.kind === "none") return el("p", { class: "disclosure names-notice", role: "note" }, "Task names aren’t published in this build, so tasks show their short ids.");
@@ -361,8 +373,8 @@
       else if (route.view === "mend") [page, focus] = await mend(route);
       else page = about();
       if (token !== state.seq) return;
-      const notice = route.view === "about" || state.catalogError ? null : namesNotice();
-      put(main, notice, page);
+      const notices = route.view === "about" || state.catalogError ? [] : [arrivalNotice(), namesNotice()];
+      put(main, notices, page);
       const current = route.view === "mend" ? "#/mend" : route.view === "about" ? "#/about" : "#/";
       for (const a of nav) {
         if (a.getAttribute("href") === current) a.setAttribute("aria-current", "page");
@@ -420,7 +432,7 @@
     };
     function sentence(row) {
       const dur = row.duration_ms, act = row.activity_ms;
-      return `${stated(dur, span)} captured${row.ended ? "" : " so far"} · recorded activity ${stated(act, span)}`;
+      return `${stated(dur, span)} captured · recorded activity ${stated(act, span)}`;
     }
     // A catalog bolt: length from duration, thread density from the activity share. It never claims where in time.
     function bolt(row, longest) {
@@ -458,10 +470,10 @@
         el("span", { class: "assoc" }, taskLabel(job))]);
     }
     function shelfItem(row, i, longest, woven) {
-      return el("li", { class: `bolt${row.ended ? "" : " is-open"}`, style: `--i:${Math.min(i, 24)}` },
+      return el("li", { class: "bolt", style: `--i:${Math.min(i, 24)}` },
         el("a", { href: `#/session/${row.id}`, class: "bolt-link" },
           el("span", { class: "bolt-name" }, el("code", {}, shortId(row.id)), " ", host(row.host),
-            row.ended ? null : el("span", { class: "pill open" }, "still open"),
+            row.ended ? null : el("span", { class: "pill" }, "end not recorded"),
             row.jobs.length > 1 ? el("span", { class: "shared" }, `${row.jobs.length} tasks`) : null),
           el("span", { class: "bolt-tasks" }, el("span", { class: "visually-hidden" }, "Task associations: "), associations(row)),
           woven || bolt(row, longest),
@@ -484,7 +496,7 @@
     function shelf(rows) {
       const sorted = order(rows), longest = longestOf(sorted);
       const unlisted = sorted.filter((r) => !r.jobs.length).length;
-      const list = el("ol", { class: "shelf", "aria-label": "Sessions: open ones first, then the longest" });
+      const list = el("ol", { class: "shelf", "aria-label": "Sessions, longest first" });
       const more = el("button", { type: "button", class: "ghost" });
       const fill = () => {
         list.replaceChildren(...sorted.slice(0, state.shown).map((r, i) => shelfItem(r, i, longest)));
@@ -536,7 +548,7 @@
             ` — the task was ${stateText(latest.o)}. Sessions not loaded may hold a newer one. `]
           : [`No loaded snapshot records its revision. Shown from `, by(latest.o), `, not necessarily the latest: the task was ${stateText(latest.o)}. `],
         statusText(latest.o), " ", tag("task")) : null,
-        el("p", { class: "disclosure", role: "note" }, `Woven from ${woven.size} of ${rows.length} session records on this task (open sessions first, then the longest)`,
+        el("p", { class: "disclosure", role: "note" }, `Woven from ${woven.size} of ${rows.length} session records on this task (the longest first)`,
           failed ? `; ${plural(failed, "record")} couldn’t be read` : "", rows.length > SCAN ? ". Open any other session for its weave." : "."),
         legend(),
         el("ol", { class: "shelf" }, rows.map((r, i) => shelfItem(r, i, longest, woven.has(r.id) ? swatch(woven.get(r.id)) : null))));
@@ -561,14 +573,14 @@
       const loom = weave(d, episodes);
       const h1 = reviewed.length
         ? el("h1", { class: "display" }, reviewed[0].record.heading)
-        : el("h1", { class: "display" }, dur === null ? "A session of unrecorded length. " : `${span(dur)} on the loom${open ? " so far" : ""}. `,
+        : el("h1", { class: "display" }, dur === null ? "A session of unrecorded length. " : `${span(dur)} on the loom. `,
           el("em", {}, "What it was for hasn’t been reviewed yet."));
       const otherTasks = d.bindings.items.map((b) => b.job);
       return el("div", { class: "page page-session" },
         el("nav", { class: "crumbs", "aria-label": "Back" }, el("a", { href: "#/", class: "back" }, "← All sessions"),
           otherTasks.map((job) => el("a", { href: `#/sessions?task=${job}`, class: "back" }, `Sessions on ${taskLabel(job)}`))),
         el("p", { class: "eyebrow" }, "Session ", el("code", { title: id }, shortId(id)), ` · ${host(d.session.host)} · `,
-          d.session.models.length ? d.session.models.join(", ") : "model not recorded", ` · ${open ? "still open when this was built" : "ended"}`),
+          d.session.models.length ? d.session.models.join(", ") : "model not recorded", ` · ${open ? "end not recorded" : "ended"}`),
         h1,
         reviewed.length ? el("p", { class: "h1-note" }, tag("reviewed"), " ", tag("task"),
           ` The reviewed heading of the task this session worked on${reviewed.length > 1 ? `; it also has reviewed steps on ${plural(reviewed.length - 1, "other task")}` : ""}.`) : null,
@@ -586,7 +598,7 @@
     function ledger(d) {
       const n = d.numbers, dur = durationOf(d), gap = uncaptured(d);
       return el("p", { class: "lede ledger" },
-        `In the ${stated(n.duration_ms, span)} captured${d.session.ended ? "" : " so far"}, the record holds `,
+        `In the ${stated(n.duration_ms, span)} captured, the record holds `,
         el("mark", { class: "u-work" }, `activity covering ${stated(n.activity_ms, span)}`), " (turns, tools and helper calls together) and ",
         el("mark", { class: "u-stop" }, `main-agent stops covering ${stated(n.stop_ms, span)}`),
         " (each from a stop to the next recorded prompt). These can overlap, so they aren’t slices of one whole. ",
@@ -986,37 +998,44 @@
       fill();
       return sec;
     }
-    function checkCard(r) {
+    // Said once above the cards. A lone card has nothing to share, so it keeps its own.
+    const finished = (r) => r.status === "checked";
+    // A closed problem with no linked change has nothing to compare, so its card can't promise a check.
+    const nothingToCheck = (r) => r.status === "waiting_for_version" && r.issue_state === "closed" && !r.implementation.url;
+    const limitText = (k) => LIMITS[k] || `${k.replace(/_/g, " ")}.`;
+    const sharedLimits = (rows) => rows.length < 2 ? [] : rows[0].limits.filter((k) => rows.every((r) => r.limits.includes(k)));
+    function checkCard(r, shared) {
       const card = r.card;
       const measure = card ? MEASURES[card.measure] || card.measure.replace(/_/g, " ") : null;
       const pr = r.implementation.url ? /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(r.implementation.url) : null;
-      const limits = r.limits.map((k) => LIMITS[k] || `${k.replace(/_/g, " ")}.`);
+      const limits = r.limits.filter((k) => !shared.includes(k)).map(limitText);
       const kind = card ? kindOf(card.measure) : "time";
+      const result = nothingToCheck(r) ? "Nothing to check" : RESULTS[r.result] || r.result;
       const side = (label, x) => el("li", {}, `${label} median: ${figureText(x.median, kind, false)} (${plural(x.jobs, "task")} in ${plural(x.groups, "group")})`);
       const comparison = r.status !== "checked" ? null : el("ul", { class: "comparison", "aria-label": "The measured comparison" },
         side("Before", r.before), side("After", r.after),
         el("li", {}, `Change, after minus before: ${figureText(r.change, kind, true)}`),
         el("li", {}, r.interval ? `95% interval: ${amount(r.interval.low, kind, true)} to ${amount(r.interval.high, kind, true)}${r.interval.state === "partial" ? ` (partly recorded: ${reasonText(r.interval.reasons)}; the true bounds may lie elsewhere)` : ""}`
           : "95% interval: not established"),
-        el("li", {}, `Measurement: ${r.measurement_state}${r.measurement_state === "partial" ? ", so side medians are lower bounds and the change has an unknown direction of error" : ""}. Canonical method: 95% bootstrap interval, 10,000 resamples, at least 6 independent groups per side.`));
+        el("li", {}, `Measurement: ${r.measurement_state}${r.measurement_state === "partial" ? ", so side medians are lower bounds and the change has an unknown direction of error" : ""}.`));
       return el("li", { class: "note check-note" },
-        el("header", {}, glyph("knot"), el("h3", {}, measure ? `Change aimed at ${measure}` : `Change ${r.ref}`),
-          el("span", { class: "status" }, el("span", { class: `pill ch-${r.implementation.merged}`, "data-pill": "change" }, MERGED[r.implementation.merged]),
-            el("span", { class: `pill ck-${r.result}`, "data-pill": "check" }, RESULTS[r.result] || r.result))),
+        el("header", {}, glyph("knot"), el("h3", {}, Format.issueTitle(r.ref) || `${measure ? `A problem with ${measure}` : "A problem"}, not yet described in plain words (${r.ref})`),
+          el("span", { class: "status" }, el("span", { class: `pill ch-${r.implementation.merged}`, "data-pill": "change" }, r.implementation.url ? MERGED[r.implementation.merged] : "No change linked"),
+            el("span", { class: `pill ck-${r.result}`, "data-pill": "check" }, result))),
         el("ol", { class: "pdca" },
           el("li", { class: "step s-notice" }, el("span", { class: "step-k" }, "Noticed"),
             el("p", {}, "Raised as ", el("a", { href: r.url }, r.ref), r.issue_state === "closed" ? " (closed)" : " (open)", "."), tag("recorded")),
           el("li", { class: "step s-try" }, el("span", { class: "step-k" }, "Try"),
             el("p", {}, pr ? ["The change: ", el("a", { href: r.implementation.url }, `${pr[1]} pull request ${pr[2]}`)] : "No change is linked.",
-              card && card.version ? ` Released in ${card.plugin} ${card.version}.` : card ? " Not released in a recorded version yet." : ""), tag("recorded")),
+              card && card.version ? ` Released in ${card.plugin} ${card.version}.` : card && !nothingToCheck(r) ? " Not released in a recorded version yet." : ""), tag("recorded")),
           el("li", { class: "step s-check" }, el("span", { class: "step-k" }, "Check"),
-            el("p", {}, card ? `Watching ${measure}, hoping it goes ${card.direction}. ` : "", el("strong", {}, `${RESULTS[r.result] || r.result}.`)),
+            nothingToCheck(r) ? el("p", {}, el("strong", {}, `${result}.`), " The issue was closed with no change linked here, so there is no before and after to compare.")
+              : el("p", {}, card ? `Watching ${measure}, hoping it goes ${card.direction}. ` : "", el("strong", {}, `${result}.`)),
             comparison,
             r.status === "checked" ? el("p", { class: "muted" }, `${plural(r.sample_jobs, "task")} considered: ${count(r.before.jobs)} before the change and ${count(r.after.jobs)} after.`,
               r.excluded.length ? [" Left out: ", r.excluded.map((x, i) => [i ? "; " : "", `${count(x.jobs)} ${EXCLUDED[x.reason] || x.reason.replace(/_/g, " ")}`]), "."] : "") : null,
             r.reasons.length ? el("p", { class: "muted" }, `Why it isn’t checked: ${reasonText(r.reasons)}.`) : null,
-            el("ul", { class: "limits", "aria-label": "Limitations of this check" }, limits.map((t) => el("li", { class: "guess" }, t))), tag("checked")),
-          el("li", { class: "step s-learn" }, el("span", { class: "step-k" }, "Then"), el("p", {}, "The next step isn’t recorded."))));
+            limits.length ? el("ul", { class: "limits", "aria-label": "Limitations of this check" }, limits.map((t) => el("li", { class: "guess" }, t))) : null, tag("checked"))));
     }
     function checksSection() {
       const L = state.learning;
@@ -1029,7 +1048,14 @@
         const imp = L.doc.improvements;
         sec.append(el("p", { class: "disclosure" }, `${plural(imp.rows.length, "canonical change")} in this build`,
           imp.availability === "available" ? "." : ` (${imp.availability}: ${reasonText(imp.reasons)}).`));
-        if (imp.rows.length) sec.append(el("ol", { class: "notes" }, imp.rows.map(checkCard)));
+        const done = imp.rows.filter(finished), shared = sharedLimits(imp.rows);
+        const sharedDone = sharedLimits(done).filter((k) => !shared.includes(k));
+        if (done.length) sec.append(el("p", { class: "muted" }, "A check compares tasks before and after a change. Only with at least 6 independent groups on each side can it give a result, with a 95% bootstrap interval from 10,000 resamples."));
+        if (imp.rows.length) sec.append(el("p", { class: "muted" }, "What was decided after a check isn’t recorded for any of them."));
+        for (const [id, words, keys] of [["mc-shared", "True of every card here:", shared], ["mc-done", `True of all ${count(done.length)} finished checks:`, sharedDone]]) {
+          if (keys.length) sec.append(el("p", { id }, words), el("ul", { class: "limits", "aria-labelledby": id }, keys.map((k) => el("li", { class: "guess" }, limitText(k)))));
+        }
+        if (imp.rows.length) sec.append(el("ol", { class: "notes" }, imp.rows.map((r) => checkCard(r, finished(r) ? [...shared, ...sharedDone] : shared))));
       }
       return sec;
     }
@@ -1040,7 +1066,7 @@
       const page = el("div", { class: "page page-mend" },
         el("p", { class: "eyebrow" }, "Noticed → Try → Check → Then"),
         el("h1", { class: "display" }, "What to mend ", el("em", {}, "next.")),
-        el("p", { class: "lede" }, "Each card runs the same loop: what was noticed, one change to try, what would show whether it helped, and what was decided. Nothing here claims time saved or a proven cause."),
+        el("p", { class: "lede" }, "Each card runs the same loop: what was noticed, one change to try, and what would show whether it helped. Nothing here claims time saved or a proven cause."),
         proposalsSection(route.focus, linked), checksSection());
       return [page, route.focus ? byId(page, `idea-${route.focus}`) : null];
     }
@@ -1052,7 +1078,7 @@
         el("p", { class: "eyebrow" }, "A plain glossary"),
         el("h1", { class: "display" }, "How to read ", el("em", {}, "the loom.")),
         el("dl", { class: "about" },
-          term("A session", "One continuous run of an agent, from opening to closing, or to its last record if it was still open."),
+          term("A session", "One continuous run of an agent, from opening to closing, or to its last record if its end wasn’t recorded. “End not recorded” doesn’t mean it is still running."),
           term("Threads", "Each row is one kind of recorded activity, plus a row for main-agent stops. A thicker thread means more of that period was covered. Rows overlap, so they don’t add up to the whole period."),
           term("Bare canvas", "No captured interval. That doesn’t show nothing happened: helpers keep their own records, and some work isn’t captured. It is never counted as zero, inactivity or a loss."),
           term("Main-agent stops and recorded prompts", "A stop runs from when the main agent stopped to the next recorded prompt. The record usually doesn’t say why, and a prompt isn’t proof that a person replied. Other activity may overlap a stop."),
@@ -1086,7 +1112,7 @@
         const row = rows && Array.isArray(rows.sessions) ? rows.sessions.find((r) => r.id === id) : null;
         return json(row ? row.detail : `sessions/${id}.json`);
       },
-      learning: optional("rollups/learning.json"), tasks: optional("rollups/tasks.json"),
+      learning: optional("rollups/learning.json"), tasks: optional("rollups/tasks.json"), health: optional("health.json"),
     });
   }
   return { mountLoom, legacyTarget, parseRoute, boot };

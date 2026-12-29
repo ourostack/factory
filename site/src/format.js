@@ -729,6 +729,42 @@
     return { status: "alive", reason: file.reason, ageHours };
   }
 
+  // Whether new sessions are still arriving, from health.json. The intake age
+  // was judged when the site was built, so an old build can't vouch for it:
+  // anything short of a fresh, readable record is "unknown", never a definite answer.
+  function arrival(health, nowMs) {
+    const v = pageVerdict(health, nowMs);
+    const intake = wellFormed(health) && health.newest_intake.state === "measured" ? health.newest_intake.value : null;
+    if (v.ageHours === null || v.ageHours < -CLOCK_SKEW_HOURS || v.ageHours > STALE_AFTER_HOURS) return { state: "unknown", reason: v.reason };
+    if (intake === "over_7_days") return { state: "stopped" };
+    if (!["under_1_day", "1_to_3_days", "3_to_7_days"].includes(intake)) return { state: "unknown", reason: "the age of the newest session isn’t recorded" };
+    return { state: "arriving" };
+  }
+
+  // Each kaizen issue's problem as a plain sentence, for the
+  // loom's What to mend and for Improvements. The issues' own titles are internal codes ("desk skill friction,
+  // human_wait"); a new issue without a row here reads from its title.
+  const ISSUE_TITLES = {
+    "ourostack/factory#39": "Desk's checkout guard failed long shell loops, so shell tool calls failed.",
+    "ourostack/factory#50": "Desk's MCP tools caused friction in agents' work; no measure was chosen.",
+    "ourostack/factory#51": "Calls to Desk's MCP tools failed too often.",
+    "ourostack/factory#52": "Model requests were retried too often during Desk releases.",
+    "ourostack/factory#53": "Agents stopped and waited too long for the operator's next prompt while using Desk's skills.",
+    "ourostack/factory#54": "Agents retouched work they had already finished while using Desk's skills.",
+    "ourostack/factory#252": "Tool calls were retried during Desk work. The note behind this records one agent's misjudgment, not a fault in Desk.",
+    "ourostack/factory#253": "The task-start script in the superpowers plugin failed when its helper scripts weren't marked as executable.",
+    "ourostack/factory#320": "Tool calls failed during Desk work. The note behind this records one agent's misjudgment, not a fault in Desk.",
+  };
+  // A title in the kaizen form "Kaizen: desk skill friction, human_wait"
+  // reads as a sentence when no row names it.
+  function issueTitle(ref, title) {
+    if (ref && Object.prototype.hasOwnProperty.call(ISSUE_TITLES, ref)) return ISSUE_TITLES[ref];
+    const t = typeof title === "string" ? title.replace(/^Kaizen:\s*/i, "").trim() : "";
+    const m = /^([a-z0-9_-]+) ([a-z_]+) friction(?:, ([a-z_]+))?$/.exec(t);
+    if (m) return `Friction in ${m[1] === "desk" ? "Desk" : m[1]}'s ${m[2].replace(/_/g, " ")}${m[3] ? `, measured by ${m[3].replace(/_/g, " ")}` : ""}.`;
+    return t || null;
+  }
+
   // The only shapes the page will turn into a link from data: a GitHub pull
   // request, issue or workflow run, a session's facts file on main, or a job's
   // report on the reports branch. Anything else is shown as text.
@@ -1504,5 +1540,5 @@
   }
 
   return { shareFigure, glossaryRoute, loadingView, parseRoute, parseSelect, routeWithContext, routeContext, navigationContext, contextualRoute, localDestination, formatInstant, alarmKeys, stepOf, safeRoute, defaultTask, landingChoice, segmentLook, withoutScope, yieldCaption, finishLabel, isFinished, LANDING_MIN_LEAD_MS, ordinal, taskName, taskNameText, statusLine, barScale,
-    barRow, finishCell, finishWords, finishDay, compareHash, niceMax, SEGMENTS, CAUSE_ID, OLD_ANCHORS, parseLocalNames, servesLocalNames, jobLabel, WITHOUT_LOOP_WORDS, recordsWords, coverageWords, describe, toText, render, reasonText, reasonCore, signoffWords, hasReasonText, formatClock, clockIssues, lifecycleClockIssues, CLOCK_KEYS, reasonTable: () => ({ ...REASON_TEXT }), pageVerdict, safeGithubUrl, safeAnchor, caption, CAPTION_SECTIONS: Object.keys(CAPTIONS), STALE_AFTER_HOURS, REQUIRED_EVIDENCE, KINDS: Object.keys(KINDS) };
+    barRow, finishCell, finishWords, finishDay, compareHash, niceMax, SEGMENTS, CAUSE_ID, OLD_ANCHORS, parseLocalNames, servesLocalNames, jobLabel, arrival, ISSUE_TITLES, issueTitle, WITHOUT_LOOP_WORDS, recordsWords, coverageWords, describe, toText, render, reasonText, reasonCore, signoffWords, hasReasonText, formatClock, clockIssues, lifecycleClockIssues, CLOCK_KEYS, reasonTable: () => ({ ...REASON_TEXT }), pageVerdict, safeGithubUrl, safeAnchor, caption, CAPTION_SECTIONS: Object.keys(CAPTIONS), STALE_AFTER_HOURS, REQUIRED_EVIDENCE, KINDS: Object.keys(KINDS) };
 });
