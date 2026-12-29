@@ -49,6 +49,15 @@ test("stale, malformed, absent or foreign context cannot leak its old wording", 
     assert.ok(!JSON.stringify(doc).includes("software"));
   }
 });
+test("changed facts hold back a review, not a record that was waiting or explained nothing", () => {
+  for (const [state, why, reason, counted] of [["unavailable", "review_pending", "review_pending", "pending"], ["unavailable", "not_recorded", "not_published", "no_review"], ["withheld", "withheld", "source_changed", "held_back"]]) {
+    const value = { ...record(), state, heading: null, events: [], coverage: { state: "unavailable", reasons: [why], omitted_events: 0 } };
+    const doc = adapter.projectTaskContext({ job: JOB, bytes: JSON.stringify(value), facts, ...validators, checkContextAgainstFacts: () => ({ ok: false }) });
+    assert.equal(doc.reason, reason);
+    assert.equal(module.validateTaskContext(doc).ok, true);
+    assert.equal(module.contextState(doc), counted);
+  }
+});
 test("withheld and unavailable are explicit, and an unknown clock never gets a guessed placement", () => {
   for (const availability of ["withheld", "unavailable"]) {
     const value = record(); value.state = availability; value.heading = null; value.events = [];
@@ -178,7 +187,7 @@ test("publication registers checked context and strips obsolete wording from ful
   assert.deepEqual(copy.context, { state: "unavailable", reason: "source_changed", record: null });
   assert.ok(!JSON.stringify(copy).includes("software"));
   const list = () => JSON.parse(readFileSync(join(dist, "rollups/proposals.json"), "utf8"));
-  assert.deepEqual(list(), { schema: "factory-proposals/1", tasks: 1, stories: 0, pending: 0, held_back: 1, not_reviewed: 0, unread: 0, stories_without_proposal_field: 0, contexts: [] });
+  assert.deepEqual(list(), { schema: "factory-proposals/1", tasks: 1, stories: 0, pending: 0, held_back: 1, no_review: 0, unread: 0, stories_without_proposal_field: 0, contexts: [] });
   const told = projection();
   told.record.schema = "desk.factory.context/2";
   told.record.recommendations = [{ id: "4".repeat(16), observations: [told.record.events[0].id], problem: "Progress stopped.", change: "Check first.",
@@ -187,7 +196,7 @@ test("publication registers checked context and strips obsolete wording from ful
   write(join(dist, "data.json"), { jobs: [{ id: JOB, context: module.contextSummary(told) }, { id: "e".repeat(32) }] });
   write(join(reports, "rollups/proposals.json"), { stale: true });
   publishData({ reports, dist });
-  assert.deepEqual(list(), { schema: "factory-proposals/1", tasks: 2, stories: 1, pending: 0, held_back: 0, not_reviewed: 0, unread: 1, stories_without_proposal_field: 0, contexts: [told] });
+  assert.deepEqual(list(), { schema: "factory-proposals/1", tasks: 2, stories: 1, pending: 0, held_back: 0, no_review: 0, unread: 1, stories_without_proposal_field: 0, contexts: [told] });
   const bad = projection(); bad.record.privacy = null;
   write(join(dist, "context", `${JOB}.json`), bad);
   assert.throws(() => publishData({ reports, dist }), /task_context_projection_invalid/);

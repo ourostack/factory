@@ -118,8 +118,9 @@ export function readPulls(path) {
 
 // Every published proposal in one file, so What to mend can say how many there
 // are without opening each session. Each task counts once: with a published
-// story, waiting for review, held back after one, not reviewed, or unread (its
-// review couldn't be read or failed its checks, so "none" can't be claimed).
+// story, waiting for review, held back after one, with no review published, or
+// unread (its review couldn't be read or failed its checks, so "none" can't be
+// claimed).
 export function proposalsDoc(jobs, contexts) {
   const states = jobs.map((job) => contextState(contexts.get(job.id)));
   const n = (state) => states.filter((s) => s === state).length;
@@ -127,7 +128,7 @@ export function proposalsDoc(jobs, contexts) {
   return {
     schema: "factory-proposals/1",
     tasks: jobs.length,
-    stories: n("published"), pending: n("pending"), held_back: n("held_back"), not_reviewed: n("not_reviewed"), unread: n("unread"),
+    stories: n("published"), pending: n("pending"), held_back: n("held_back"), no_review: n("no_review"), unread: n("unread"),
     stories_without_proposal_field: stories.filter((doc) => !Array.isArray(doc.record.recommendations)).length,
     contexts: stories.filter((doc) => doc.record.recommendations?.length),
   };

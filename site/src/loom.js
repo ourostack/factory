@@ -34,7 +34,7 @@
   const CAUGHT_SHORT = { in_task: "during", at_review: "review", after_delivery: "after" };
   const KINDS = { work: "Work", waiting: "Waiting for a prerequisite", result: "Result" };
   const UNWRITTEN = {
-    not_published: "No reviewed story has been published for this task yet.",
+    not_published: "No reviewed story has been published for this task.",
     source_changed: "A review exists, but the session record changed after it was reviewed, so the story is held back until it is reviewed again.",
     invalid_context: "A review was found but it failed its checks, so none of it is shown.",
     canonical_source_unavailable: "The reviewed-story source couldn’t be read when this was built.",
@@ -185,7 +185,7 @@
     m = /^#\/mend(?:\?(.*))?$/.exec(h);
     if (m) {
       const q = parseQuery(m[1]);
-      return { view: "mend", session: SESSION.test(q.session || "") ? q.session : null, focus: REC.test(q.focus || "") ? q.focus : null };
+      return { view: "mend", session: SESSION.test(q.session || "") ? q.session : null, task: JOB.test(q.task || "") ? q.task : null, focus: REC.test(q.focus || "") ? q.focus : null };
     }
     if (h === "#/about") return { view: "about" };
     return null;
@@ -225,8 +225,8 @@
     if (doc === null || doc === undefined) return { kind: "none" };
     const whole = (n) => Number.isSafeInteger(n) && n >= 0;
     if (typeof doc !== "object" || doc.schema !== "factory-proposals/1" || !Array.isArray(doc.contexts) || !TaskContext ||
-        ![doc.tasks, doc.stories, doc.pending, doc.held_back, doc.not_reviewed, doc.unread, doc.stories_without_proposal_field].every(whole) ||
-        doc.stories + doc.pending + doc.held_back + doc.not_reviewed + doc.unread !== doc.tasks ||
+        ![doc.tasks, doc.stories, doc.pending, doc.held_back, doc.no_review, doc.unread, doc.stories_without_proposal_field].every(whole) ||
+        doc.stories + doc.pending + doc.held_back + doc.no_review + doc.unread !== doc.tasks ||
         doc.contexts.length + doc.stories_without_proposal_field > doc.stories ||
         doc.contexts.some((c) => !TaskContext.validateTaskContext(c).ok || !proposalsOf(c).length)) return { kind: "invalid" };
     return { kind: "ok", doc, list: doc.contexts.flatMap(proposalsOf) };
@@ -478,8 +478,7 @@
       return el("span", { class: "bolt-strip woven", style: "--w:100%" }, box);
     }
     // Two names are enough to recognise a session by, unless a search matched more; its own page lists them all.
-    function associations(row, { first, words = [] } = {}) {
-      if (!row.jobs.length) return el("span", { class: "assoc none" }, "No task association listed");
+    function shownTasks(row, { first, words = [] } = {}) {
       const rank = (job) => job === first ? 0 : taskName(job) ? 1 : 2;
       const left = [...row.jobs].sort((a, b) => rank(a) - rank(b)), jobs = [];
       let unmet = words.filter((w) => left.some((job) => jobMatch(job, w)));
@@ -489,17 +488,24 @@
         unmet = unmet.filter((w) => !jobMatch(job, w));
         jobs.push(job);
       }
-      const label = (job) => { const name = taskLabel(job); return words.some((w) => jobMatch(job, w) === "code" && !name.toLowerCase().includes(w)) ? `${name} (${job.slice(0, 8)})` : name; };
-      return [jobs.map((job, i) => [i ? el("span", { class: "sep" }, " · ") : null, el("span", { class: "assoc" }, label(job))]),
-        left.length ? el("span", { class: "more-tasks" }, ` and ${count(left.length)} more`) : null];
+      const label = (job) => { const name = taskLabel(job); return words.some((w) => jobMatch(job, w) === "code") && !name.includes(job.slice(0, 8)) ? `${name} (${job.slice(0, 8)})` : name; };
+      return { labels: jobs.map(label), more: left.length };
     }
-    const jobMatch = (job, w) => taskLabel(job).toLowerCase().includes(w) ? "name" : w.length > 5 && job.startsWith(w) ? "code" : null;
+    function associations(row, shown) {
+      if (!row.jobs.length) return el("span", { class: "assoc none" }, "No task association listed");
+      const { labels, more } = shownTasks(row, shown);
+      return [labels.map((text, i) => [i ? el("span", { class: "sep" }, " · ") : null, el("span", { class: "assoc" }, text)]),
+        more ? el("span", { class: "more-tasks" }, ` and ${count(more)} more`) : null];
+    }
+    // Only a real name counts: the words standing in for a missing one aren't about the task.
+    const codeStarts = (id, w) => w.length > 2 && id.startsWith(w);
+    const jobMatch = (job, w) => (taskName(job) || "").toLowerCase().includes(w) ? "name" : codeStarts(job, w) ? "code" : null;
     // A code is for machines, so a row shows one only when nothing else tells it apart or it was asked for.
-    const looks = (row) => JSON.stringify([row.jobs.length, [...row.jobs].sort((a, b) => (taskName(a) ? 0 : 1) - (taskName(b) ? 0 : 1)).slice(0, 2).map(taskLabel), host(row.host), row.ended, sentence(row)]);
-    function lookalikes(rows) {
-      const n = new Map();
-      for (const r of rows) n.set(looks(r), (n.get(looks(r)) || 0) + 1);
-      return new Set(rows.filter((r) => n.get(looks(r)) > 1).map((r) => r.id));
+    // A search changes the names a row shows, so rows are compared as that search shows them.
+    function lookalikes(rows, words) {
+      const looks = rows.map((r) => JSON.stringify([shownTasks(r, { words }), host(r.host), r.ended, sentence(r)])), n = new Map();
+      for (const l of looks) n.set(l, (n.get(l) || 0) + 1);
+      return new Set(rows.filter((r, i) => n.get(looks[i]) > 1).map((r) => r.id));
     }
     function shelfItem(row, i, longest, { woven, job, words, code } = {}) {
       return el("li", { class: "bolt", style: `--i:${Math.min(i, 24)}` },
@@ -531,16 +537,16 @@
       const found = el("p", { class: "muted found", role: "status" });
       const box = el("input", { type: "search", id: "find", autocomplete: "off", spellcheck: "false", value: state.query });
       // Every word has to match a task's name, the agent's app, or the start of a session or task code.
-      const alike = lookalikes(sorted);
-      const codeMatch = (r, w) => w.length > 2 && r.id.startsWith(w);
       const fill = () => {
         const words = state.query.toLowerCase().split(/\s+/).filter(Boolean), asked = state.query.trim();
-        const rows = sorted.filter((r) => words.every((w) => host(r.host).toLowerCase().includes(w) || codeMatch(r, w) || r.jobs.some((job) => jobMatch(job, w))));
-        const left = rows.length - state.shown;
-        list.replaceChildren(...rows.slice(0, state.shown).map((r, i) => shelfItem(r, i, longest, { words, code: alike.has(r.id) || words.some((w) => codeMatch(r, w)) })));
-        found.textContent = !asked ? "" : rows.length ? `${count(rows.length)} of ${plural(sorted.length, "session")}`
-          : state.namesSource.kind === "ok" ? `No session matches “${asked}”. Try part of a task’s name, or the start of a session’s code.`
-            : `No code or app matches “${asked}”. Task names ${state.namesSource.kind === "none" ? "aren’t published in this build" : "couldn’t be loaded"}, so they weren’t searched.`;
+        const rows = sorted.filter((r) => words.every((w) => host(r.host).toLowerCase().includes(w) || codeStarts(r.id, w) || r.jobs.some((job) => jobMatch(job, w))));
+        const left = rows.length - state.shown, alike = lookalikes(rows, words);
+        list.replaceChildren(...rows.slice(0, state.shown).map((r, i) => shelfItem(r, i, longest, { words, code: alike.has(r.id) || words.some((w) => codeStarts(r.id, w)) })));
+        const named = state.namesSource.kind === "ok", short = words.some((w) => w.length < 3 && /^[0-9a-f]+$/.test(w));
+        found.textContent = !asked ? "" : [rows.length ? `${count(rows.length)} of ${plural(sorted.length, "session")}.`
+          : named ? `No session matches “${asked}”. Try part of a task’s name, or the start of a code.` : `No code or app matches “${asked}”.`,
+        named ? null : `Task names ${state.namesSource.kind === "none" ? "aren’t published in this build" : "couldn’t be loaded"}, so they weren’t searched.`,
+        short ? "A code needs at least its first three characters." : null].filter(Boolean).join(" ");
         if (left > 0) { more.removeAttribute("hidden"); more.textContent = `Show ${Math.min(PAGE, left)} more of ${count(left)}`; }
         else more.setAttribute("hidden", "");
       };
@@ -658,13 +664,13 @@
       return el("span", { class: "status" }, el("span", { class: "pill ch-proposed", "data-pill": "change" }, "Proposed"),
         el("span", { class: "pill ck-not-checked", "data-pill": "check" }, "Not checked"));
     }
-    const mendHref = (sid, rec) => `#/mend?session=${sid}&focus=${rec}`;
+    const mendHref = (sid, p) => `#/mend?session=${sid}&task=${p.job}&focus=${p.rec.id}`;
     function proposalCell(d, proposals) {
       const pick = proposals.find((p) => p.scope === "session") || proposals[0];
       return cellBox("next", "What to change next", [
         el("p", { class: "sb-scope" }, pick.scope === "session" ? "A proposal from this session’s reviewed evidence" : "A task-wide proposal; its evidence is in other sessions"),
         el("p", { class: "sb-v" }, pick.rec.change), pills(),
-        el("p", {}, el("a", { href: mendHref(d.session.id, pick.rec.id) }, "Open the proposal →")),
+        el("p", {}, el("a", { href: mendHref(d.session.id, pick) }, "Open the proposal →")),
         proposals.length > 1 ? el("p", { class: "muted" }, `${plural(proposals.length - 1, "more proposal")} on the mending page.`) : null], tag("idea"));
     }
     function inShort(d, id, reviewed, proposals) {
@@ -733,7 +739,8 @@
         else if (!whole) body = el("p", {}, "That is the only one of its tasks that could be read.");
       } else {
         if (own && !why.size) return null;
-        title = all ? `None of ${whole ? "its tasks" : "the tasks that could be read"} has a story here.` : own ? "Some of its tasks have no story here." : "This session has no story of its own.";
+        title = all ? `None of ${whole ? "its tasks" : "the tasks that could be read"} has a story here.` : own ? "Some of its tasks have no story here."
+          : whole ? "This session has no story of its own." : "The tasks that could be read hold no story of this session’s own.";
         body = why.size ? el("ul", {}, [...why].map(which)) : null;
       }
       return el("div", { class: "unwritten" },
@@ -966,7 +973,7 @@
       return el("section", { class: "edges", "aria-labelledby": "ed-h" },
         head("ed-h", "Rough edges", "Small things worth a look. None of them is a loss on its own, and none explains itself. ", tag("recorded")),
         el("ul", { class: "edge-list" }, items.map((i) => el("li", {}, glyph(i.g), el("div", {}, el("p", { class: "edge-t" }, i.t), el("p", {}, i.d))))),
-        proposals.length ? el("p", { class: "ch-link" }, el("a", { href: mendHref(d.session.id, proposals[0].rec.id) }, "See the reviewed proposals →")) : null);
+        proposals.length ? el("p", { class: "ch-link" }, el("a", { href: mendHref(d.session.id, proposals[0]) }, "See the reviewed proposals →")) : null);
     }
     function sourcesOf(d, id) {
       const s = d.sources, rev = (v) => v === "unavailable" ? "unavailable" : v.slice(0, 7);
@@ -981,10 +988,18 @@
     }
 
     // ---------- what to mend ----------
-    function proposalCard(p, focusId) {
+    const ideaId = (p) => `idea-${p.job}-${p.rec.id}`;
+    // A proposal's code is unique only within its task. A link without the task still opens the one it can only mean.
+    function linked(list, route) {
+      const same = list.filter((p) => p.rec.id === route.focus && (!route.task || p.job === route.task));
+      if (same.length < 2 || !route.session) return same;
+      const near = same.filter((p) => p.sessions.has(route.session));
+      return near.length ? near : same;
+    }
+    function proposalCard(p, focused) {
       const r = p.rec;
       const seen = [...p.sessions];
-      return el("li", { class: `note${r.id === focusId ? " is-focus" : ""}`, id: `idea-${r.id}`, tabindex: "-1" },
+      return el("li", { class: `note${p === focused ? " is-focus" : ""}`, id: ideaId(p), tabindex: "-1" },
         el("header", {}, glyph("loop"), el("h3", {}, r.change), pills()),
         el("p", { class: "note-scope" }, tag("idea"), " ", `${r.confidence} confidence · reviewed for `, el("a", { href: `#/sessions?task=${p.job}` }, taskLabel(p.job))),
         el("ol", { class: "pdca" },
@@ -1002,7 +1017,7 @@
       for (const k of Array.from(node.children || [])) { const f = k.getAttribute ? byId(k, id) : null; if (f) return f; }
       return null;
     }
-    function proposalsSection({ kind, text, doc: file, list }, focusId) {
+    function proposalsSection({ kind, text, doc: file, list }, route) {
       const reload = () => el("button", { type: "button", class: "ghost", onclick: () => win.location.reload() }, "Try again");
       const sec = el("section", { class: "mend-proposals", "aria-labelledby": "mp-h" });
       if (kind !== "ok") {
@@ -1014,24 +1029,26 @@
       const unread = n("unread") ? `The reviews of ${plural(n("unread"), "task")} couldn’t be read when this was built, so there may be ${list.length ? "more" : "some"}.` : null;
       const older = n("stories_without_proposal_field") ? `${count(n("stories_without_proposal_field"))} of the published stories ${n("stories_without_proposal_field") === 1 ? "was" : "were"} written before stories could carry proposals.` : null;
       const recent = n("stories") - n("stories_without_proposal_field");
-      // A story waiting or held back isn't the same as one nobody has reviewed.
+      // A story waiting or held back isn't the same as no review. None of these says what was published before, so nothing here says "yet".
       const others = !n("pending") && !n("held_back") ? null : `${n("stories") ? "Of the other tasks" : "Of these"}, ${[
         n("pending") ? `${are("pending")} waiting for review` : null,
         n("held_back") ? `${are("held_back")} held back after a review, because the session record has changed since or the story isn’t public` : null,
-        n("not_reviewed") ? `${count(n("not_reviewed"))} ${n("not_reviewed") === 1 ? "hasn’t" : "haven’t"} been reviewed` : null].filter(Boolean).join("; ")}.`;
+        n("no_review") ? `${count(n("no_review"))} ${n("no_review") === 1 ? "has" : "have"} no published review` : null].filter(Boolean).join("; ")}.`;
       const spaced = (...parts) => parts.filter(Boolean).join(" ");
-      const lost = focusId && !list.some((p) => p.rec.id === focusId) ? el("p", { class: "problem", role: "note" }, "The proposal this link points to isn’t in this build.") : null;
+      const meant = route.focus ? linked(list, route) : [], focused = meant.length === 1 ? meant[0] : null;
+      const lost = !route.focus || focused ? null : el("p", { class: "problem", role: "note" }, meant.length
+        ? `This link doesn’t say which of ${count(meant.length)} proposals it means. They are for: ${meant.map((p) => taskLabel(p.job)).join("; ")}.` : "The proposal this link points to isn’t in this build.");
       if (!list.length) {
-        return put(sec, head("mp-h", n("unread") ? "No proposals found" : n("held_back") ? "There are no published proposals" : "No proposals have been published yet"), lost,
+        return put(sec, head("mp-h", n("unread") ? "No proposals found" : "No proposals are published"), lost,
           el("p", { class: "story-note" }, spaced("A proposal comes from the reviewed story of a task.",
             n("stories") ? `${count(n("stories"))} of ${plural(n("tasks"), "task")} here ${n("stories") === 1 ? "has" : "have"} a published story${recent === n("stories") ? ", and none suggests a change" : recent ? `, and the ${count(recent)} that could suggest a change ${recent === 1 ? "doesn’t" : "don’t"}` : ""}.`
-              : `None of the ${plural(n("tasks"), "task")} here has a published story${n("held_back") ? "" : " yet"}.`,
+              : `None of the ${plural(n("tasks"), "task")} here has a published story.`,
             others, older, unread)));
       }
       return put(sec,
         head("mp-h", plural(list.length, "proposal"), "Each comes from a reviewed task story and cites the steps it noticed. Shipping a change and the change helping are different marks, so each card carries both. ", tag("idea")),
         lost, unread || older || others ? el("p", { class: "disclosure" }, spaced(others, older, unread)) : null,
-        el("ol", { class: "notes" }, list.map((p) => proposalCard(p, focusId))));
+        el("ol", { class: "notes" }, list.map((p) => proposalCard(p, focused))));
     }
     // Said once above the cards. A lone card has nothing to share, so it keeps its own.
     const finished = (r) => r.status === "checked";
@@ -1103,8 +1120,9 @@
         el("p", { class: "eyebrow" }, "Noticed → Try → Check"),
         el("h1", { class: "display" }, "What to mend ", el("em", {}, "next.")),
         el("p", { class: "lede" }, "Each card runs the same loop: what was noticed, one change to try, and what would show whether it helped. Nothing here claims time saved or a proven cause."),
-        proposalsSection(proposals, route.focus), checksSection());
-      return [page, route.focus ? byId(page, `idea-${route.focus}`) : null];
+        proposalsSection(proposals, route), checksSection());
+      const meant = route.focus && proposals.kind === "ok" ? linked(proposals.list, route) : [];
+      return [page, meant.length === 1 ? byId(page, ideaId(meant[0])) : null];
     }
 
     // ---------- how to read ----------
