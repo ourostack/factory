@@ -796,12 +796,13 @@ test("every page that shows sessions says when new ones stopped arriving, and ne
     return seen;
   };
   for (const [page, text, hrefs] of await visit(healthDoc({ intake: "over_7_days" }))) {
-    assert.match(text, /New sessions have stopped arriving\. None has been published for over seven days/, page);
+    assert.match(text, /New sessions have stopped arriving\. None for over seven days/, page);
     assert.ok(hrefs.includes("evidence.html#/store"), page);
     assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/, `${page} keeps exact dates and times out`);
   }
   for (const [page, text] of await visit(healthDoc())) assert.doesNotMatch(text, /arriving/, page);
-  const unknown = [null, {}, () => Promise.reject(new Error("offline")), healthDoc({ intake: null }), healthDoc({ builtHoursAgo: 60 }), healthDoc({ builtHoursAgo: -5 }), healthDoc({ intake: "someday" })];
+  const unknown = [null, {}, () => Promise.reject(new Error("offline")), healthDoc({ intake: null }), healthDoc({ builtHoursAgo: 60 }), healthDoc({ builtHoursAgo: -5 }), healthDoc({ intake: "someday" }),
+    healthDoc({ intake: "over_7_days", builtHoursAgo: 720 }), healthDoc({ intake: "over_7_days", builtHoursAgo: -120 }), { ...healthDoc({ intake: "over_7_days" }), built_at: "garbage" }];
   for (const health of unknown) for (const [page, text] of await visit(health)) assert.match(text, /Can.t tell whether new sessions are still arriving/, page);
 });
 
@@ -824,7 +825,7 @@ function twoChecks() {
   const waiting = { status: "waiting_for_version", section: "awaiting_result", result: "awaiting_result", measurement_state: "unavailable", verdict: null,
     card: { ...row.card, version: null, measure: "tool_failures", signal: "tool_failures" }, sample_jobs: null, excluded: [], before: null, after: null,
     cause: null, association: "not_published", finding_ids: [], limits: row.limits.slice(0, 5) };
-  one.improvements.rows.push(numbered(39, waiting), numbered(9999, waiting));
+  one.improvements.rows.push(numbered(39, { ...waiting, issue_state: "open" }), numbered(9999, { ...waiting, issue_state: "closed", implementation: { url: null, merged: "unknown" } }), numbered(51, {}));
   return one;
 }
 test("each check card is titled by its problem and adds only its own cautions to the shared ones", async () => {
@@ -835,11 +836,16 @@ test("each check card is titled by its problem and adds only its own cautions to
   assert.deepEqual(cards.map((c) => tags(c, "h3")[0].textContent), [
     "Agents stopped and waited too long for the operator's next prompt while using Desk's skills.",
     "Desk's checkout guard failed long shell loops, so shell tool calls failed.",
-    "A problem with tool failures, ourostack/factory#9999",
+    "A problem with tool failures, not yet described in plain words (ourostack/factory#9999)",
+    "Calls to Desk's MCP tools failed too often.",
   ]);
   const times = (words) => section.textContent.split(words).length - 1;
   for (const words of ["The mix of tasks wasn’t controlled", "10,000 resamples", "isn’t recorded for any of them"]) assert.equal(times(words), 1, words);
-  assert.match(cards[0].textContent, /No baseline sample/);
+  assert.equal(times("No baseline sample"), 1, "finished checks say what they share once");
+  assert.doesNotMatch(section.textContent, /Each check|every check/, "no page-level claim that a check met the method");
+  assert.match(cards[1].textContent, /Not checked yet/);
+  assert.match(cards[2].textContent, /Nothing to check/);
+  assert.doesNotMatch(cards[2].textContent, /yet\.|hoping/, "a closed problem with no change promises no check");
   assert.doesNotMatch(cards[0].textContent, /mix of tasks/);
   assert.equal(attr(cards[1], "aria-label", "Limitations of this check").length, 0, "no empty list");
 });

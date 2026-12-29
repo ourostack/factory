@@ -731,12 +731,12 @@
 
   // Whether new sessions are still arriving, from health.json. The intake age
   // was judged when the site was built, so an old build can't vouch for it:
-  // anything short of a fresh, readable record is "unknown", never "arriving".
+  // anything short of a fresh, readable record is "unknown", never a definite answer.
   function arrival(health, nowMs) {
     const v = pageVerdict(health, nowMs);
     const intake = wellFormed(health) && health.newest_intake.state === "measured" ? health.newest_intake.value : null;
-    if (intake === "over_7_days") return { state: "stopped" };
     if (v.ageHours === null || v.ageHours < -CLOCK_SKEW_HOURS || v.ageHours > STALE_AFTER_HOURS) return { state: "unknown", reason: v.reason };
+    if (intake === "over_7_days") return { state: "stopped" };
     if (!["under_1_day", "1_to_3_days", "3_to_7_days"].includes(intake)) return { state: "unknown", reason: "the age of the newest session isn’t recorded" };
     return { state: "arriving" };
   }
@@ -751,9 +751,9 @@
     "ourostack/factory#52": "Model requests were retried too often during Desk releases.",
     "ourostack/factory#53": "Agents stopped and waited too long for the operator's next prompt while using Desk's skills.",
     "ourostack/factory#54": "Agents retouched work they had already finished while using Desk's skills.",
-    "ourostack/factory#252": "Tool calls were retried during Desk work. One agent's misjudgment caused it, not a fault in Desk.",
+    "ourostack/factory#252": "Tool calls were retried during Desk work. The note behind this records one agent's misjudgment, not a fault in Desk.",
     "ourostack/factory#253": "The task-start script in the superpowers plugin failed when its helper scripts weren't marked as executable.",
-    "ourostack/factory#320": "Tool calls failed during Desk work. One agent's misjudgment caused it, not a fault in Desk.",
+    "ourostack/factory#320": "Tool calls failed during Desk work. The note behind this records one agent's misjudgment, not a fault in Desk.",
   };
   // A title in the kaizen form "Kaizen: desk skill friction, human_wait"
   // reads as a sentence when no row names it.
