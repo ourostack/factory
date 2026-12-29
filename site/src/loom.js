@@ -325,7 +325,7 @@
       const more = el("a", { href: "evidence.html#/store" }, "Data health");
       return a.state === "stopped"
         ? el("div", { class: "problem arrival-notice", role: "note" }, el("p", {}, el("strong", {}, "New sessions have stopped arriving."),
-          " None for over seven days, so nothing here is current. ", more))
+          " None has come in for over seven days, so the sessions here are old. ", more))
         : el("p", { class: "disclosure arrival-notice", role: "note" }, `Can’t tell whether new sessions are still arriving: ${a.reason}. `, more);
     }
     function namesNotice() {
@@ -1000,8 +1000,9 @@
     }
     // Said once above the cards. A lone card has nothing to share, so it keeps its own.
     const finished = (r) => r.status === "checked";
-    // A closed problem with no linked change has nothing to compare, so its card can't promise a check.
-    const nothingToCheck = (r) => r.status === "waiting_for_version" && r.issue_state === "closed" && !r.implementation.url;
+    // A closed problem with no change found can't promise a check. The build may have failed to read a link,
+    // so the card says what was found, not that there is none.
+    const cannotCheck = (r) => r.status === "waiting_for_version" && r.issue_state === "closed" && !r.implementation.url;
     const limitText = (k) => LIMITS[k] || `${k.replace(/_/g, " ")}.`;
     const sharedLimits = (rows) => rows.length < 2 ? [] : rows[0].limits.filter((k) => rows.every((r) => r.limits.includes(k)));
     function checkCard(r, shared) {
@@ -1010,7 +1011,7 @@
       const pr = r.implementation.url ? /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(r.implementation.url) : null;
       const limits = r.limits.filter((k) => !shared.includes(k)).map(limitText);
       const kind = card ? kindOf(card.measure) : "time";
-      const result = nothingToCheck(r) ? "Nothing to check" : RESULTS[r.result] || r.result;
+      const result = cannotCheck(r) ? "Can’t be checked" : RESULTS[r.result] || r.result;
       const side = (label, x) => el("li", {}, `${label} median: ${figureText(x.median, kind, false)} (${plural(x.jobs, "task")} in ${plural(x.groups, "group")})`);
       const comparison = r.status !== "checked" ? null : el("ul", { class: "comparison", "aria-label": "The measured comparison" },
         side("Before", r.before), side("After", r.after),
@@ -1020,16 +1021,16 @@
         el("li", {}, `Measurement: ${r.measurement_state}${r.measurement_state === "partial" ? ", so side medians are lower bounds and the change has an unknown direction of error" : ""}.`));
       return el("li", { class: "note check-note" },
         el("header", {}, glyph("knot"), el("h3", {}, Format.issueTitle(r.ref) || `${measure ? `A problem with ${measure}` : "A problem"}, not yet described in plain words (${r.ref})`),
-          el("span", { class: "status" }, el("span", { class: `pill ch-${r.implementation.merged}`, "data-pill": "change" }, r.implementation.url ? MERGED[r.implementation.merged] : "No change linked"),
+          el("span", { class: "status" }, el("span", { class: `pill ch-${r.implementation.merged}`, "data-pill": "change" }, r.implementation.url ? MERGED[r.implementation.merged] : "No change found"),
             el("span", { class: `pill ck-${r.result}`, "data-pill": "check" }, result))),
         el("ol", { class: "pdca" },
           el("li", { class: "step s-notice" }, el("span", { class: "step-k" }, "Noticed"),
             el("p", {}, "Raised as ", el("a", { href: r.url }, r.ref), r.issue_state === "closed" ? " (closed)" : " (open)", "."), tag("recorded")),
           el("li", { class: "step s-try" }, el("span", { class: "step-k" }, "Try"),
-            el("p", {}, pr ? ["The change: ", el("a", { href: r.implementation.url }, `${pr[1]} pull request ${pr[2]}`)] : "No change is linked.",
-              card && card.version ? ` Released in ${card.plugin} ${card.version}.` : card && !nothingToCheck(r) ? " Not released in a recorded version yet." : ""), tag("recorded")),
+            el("p", {}, pr ? ["The change: ", el("a", { href: r.implementation.url }, `${pr[1]} pull request ${pr[2]}`)] : "This build found no linked change.",
+              card && card.version ? ` Released in ${card.plugin} ${card.version}.` : card && !cannotCheck(r) ? " Not released in a recorded version yet." : ""), tag("recorded")),
           el("li", { class: "step s-check" }, el("span", { class: "step-k" }, "Check"),
-            nothingToCheck(r) ? el("p", {}, el("strong", {}, `${result}.`), " The issue was closed with no change linked here, so there is no before and after to compare.")
+            cannotCheck(r) ? el("p", {}, el("strong", {}, `${result}.`), " The issue is closed and this build found no change linked to it. Whether it was fixed isn’t recorded here.")
               : el("p", {}, card ? `Watching ${measure}, hoping it goes ${card.direction}. ` : "", el("strong", {}, `${result}.`)),
             comparison,
             r.status === "checked" ? el("p", { class: "muted" }, `${plural(r.sample_jobs, "task")} considered: ${count(r.before.jobs)} before the change and ${count(r.after.jobs)} after.`,
@@ -1052,7 +1053,7 @@
         const sharedDone = sharedLimits(done).filter((k) => !shared.includes(k));
         if (done.length) sec.append(el("p", { class: "muted" }, "A check compares tasks before and after a change. Only with at least 6 independent groups on each side can it give a result, with a 95% bootstrap interval from 10,000 resamples."));
         if (imp.rows.length) sec.append(el("p", { class: "muted" }, "What was decided after a check isn’t recorded for any of them."));
-        for (const [id, words, keys] of [["mc-shared", "True of every card here:", shared], ["mc-done", `True of all ${count(done.length)} finished checks:`, sharedDone]]) {
+        for (const [id, words, keys] of [["mc-shared", "Read every result below with these in mind:", shared], ["mc-done", `True of all ${count(done.length)} finished checks:`, sharedDone]]) {
           if (keys.length) sec.append(el("p", { id }, words), el("ul", { class: "limits", "aria-labelledby": id }, keys.map((k) => el("li", { class: "guess" }, limitText(k)))));
         }
         if (imp.rows.length) sec.append(el("ol", { class: "notes" }, imp.rows.map((r) => checkCard(r, finished(r) ? [...shared, ...sharedDone] : shared))));
@@ -1064,7 +1065,7 @@
       const linked = route.session ? { id: route.session, known: state.rows.has(route.session), res: null } : null;
       if (linked && linked.known) linked.res = await detail(linked.id);
       const page = el("div", { class: "page page-mend" },
-        el("p", { class: "eyebrow" }, "Noticed → Try → Check → Then"),
+        el("p", { class: "eyebrow" }, "Noticed → Try → Check"),
         el("h1", { class: "display" }, "What to mend ", el("em", {}, "next.")),
         el("p", { class: "lede" }, "Each card runs the same loop: what was noticed, one change to try, and what would show whether it helped. Nothing here claims time saved or a proven cause."),
         proposalsSection(route.focus, linked), checksSection());

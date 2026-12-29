@@ -796,7 +796,7 @@ test("every page that shows sessions says when new ones stopped arriving, and ne
     return seen;
   };
   for (const [page, text, hrefs] of await visit(healthDoc({ intake: "over_7_days" }))) {
-    assert.match(text, /New sessions have stopped arriving\. None for over seven days/, page);
+    assert.match(text, /New sessions have stopped arriving\. None has come in for over seven days, so the sessions here are old/, page);
     assert.ok(hrefs.includes("evidence.html#/store"), page);
     assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/, `${page} keeps exact dates and times out`);
   }
@@ -844,7 +844,7 @@ test("each check card is titled by its problem and adds only its own cautions to
   assert.equal(times("No baseline sample"), 1, "finished checks say what they share once");
   assert.doesNotMatch(section.textContent, /Each check|every check/, "no page-level claim that a check met the method");
   assert.match(cards[1].textContent, /Not checked yet/);
-  assert.match(cards[2].textContent, /Nothing to check/);
+  assert.match(cards[2].textContent, /Can’t be checked.*this build found no change/i);
   assert.doesNotMatch(cards[2].textContent, /yet\.|hoping/, "a closed problem with no change promises no check");
   assert.doesNotMatch(cards[0].textContent, /mix of tasks/);
   assert.equal(attr(cards[1], "aria-label", "Limitations of this check").length, 0, "no empty list");
