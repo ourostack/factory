@@ -20,7 +20,7 @@ const { reasonTable } = require("../src/format.js");
 const { readLifecycleClocks } = require("../src/steps.js");
 const { validateBriefing } = require("../src/briefing.js");
 const { validateLearning } = require("../src/learning.js");
-const { validateTaskContext, contextSummary } = require("../src/task-context.js");
+const { validateTaskContext, contextSummary, contextState } = require("../src/task-context.js");
 import { prClock } from "./pr-clock.mjs";
 import { forRollupFile } from "./finish-date.mjs";
 import { validateImprovementQueue } from "./improvement-queue.mjs";
@@ -117,17 +117,17 @@ export function readPulls(path) {
 }
 
 // Every published proposal in one file, so What to mend can say how many there
-// are without opening each session. `unread` counts tasks whose review couldn't
-// be read or failed its checks: with any of those, an empty list isn't "none".
+// are without opening each session. Each task counts once: with a published
+// story, waiting for review, held back after one, not reviewed, or unread (its
+// review couldn't be read or failed its checks, so "none" can't be claimed).
 export function proposalsDoc(jobs, contexts) {
-  const all = [...contexts.values()];
-  const stories = all.filter((doc) => doc.availability === "published");
+  const states = jobs.map((job) => contextState(contexts.get(job.id)));
+  const n = (state) => states.filter((s) => s === state).length;
+  const stories = jobs.map((job) => contexts.get(job.id)).filter((doc) => doc?.availability === "published");
   return {
     schema: "factory-proposals/1",
     tasks: jobs.length,
-    unread: jobs.filter((job) => !contexts.has(job.id)).length +
-      all.filter((doc) => ["canonical_source_unavailable", "invalid_context"].includes(doc.reason)).length,
-    stories: stories.length,
+    stories: n("published"), pending: n("pending"), held_back: n("held_back"), not_reviewed: n("not_reviewed"), unread: n("unread"),
     stories_without_proposal_field: stories.filter((doc) => !Array.isArray(doc.record.recommendations)).length,
     contexts: stories.filter((doc) => doc.record.recommendations?.length),
   };

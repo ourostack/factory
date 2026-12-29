@@ -99,5 +99,14 @@
     }
     return { ok: true, codes: [] };
   }
-  return { validateTaskContext, contextSummary, validateContextSummary };
+  // Why a task has or lacks a public story. Only "not_reviewed" means nobody has reviewed it.
+  function contextState(doc) {
+    if (!doc || ["invalid_context", "canonical_source_unavailable"].includes(doc.reason)) return "unread";
+    if (doc.availability === "published") return "published";
+    const why = doc.record ? doc.record.coverage.reasons : [];
+    if (doc.reason === "review_pending" || why.includes("review_pending")) return "pending";
+    if (doc.availability === "withheld" || doc.reason === "source_changed" || why.includes("withheld")) return "held_back";
+    return "not_reviewed";
+  }
+  return { validateTaskContext, contextSummary, validateContextSummary, contextState };
 });
