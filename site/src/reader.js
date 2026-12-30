@@ -129,7 +129,15 @@
       });
       if (!why.size) return null;
       for (const [reason, at] of why) lines.set(at.join(), { at, reasons: [...(lines.get(at.join())?.reasons || []), `${reason[0].toUpperCase()}${reason.slice(1)}.`] });
-      const list = el("ul"), names = (at) => at.map((i) => partial[i][0]).join("; ");
+      const list = el("ul");
+      const names = (at) => {
+        const groups = new Map();
+        for (const i of at) {
+          const [, lead, name] = /^(.*?: )?(.*)$/.exec(partial[i][0]);
+          groups.set(lead || name, [...(groups.get(lead || name) || []), lead ? name : ""]);
+        }
+        return [...groups].map(([lead, own]) => `${lead}${own.filter(Boolean).join(", ")}`).join("; ");
+      };
       for (const { at, reasons } of lines.values()) {
         const rest = partial.map((_, i) => i).filter((i) => !at.includes(i));
         list.append(el("li", null, `${reasons.join(" ")} ${reasons.length > 1 ? "These apply" : "This applies"} to${

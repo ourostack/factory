@@ -338,6 +338,19 @@ test("reasons for the same partial figures share a line, and a long list is told
   assert.match(lines[1], /cut short\. This applies to: Stops awaiting the next prompt\.$/);
 });
 
+test("figures that share a lead-in are named after it once", () => {
+  const cause = (cause) => ({ cause, total_ms: 1000, jobs: [A], spans: [{ job: A, start_ms: 0, end_ms: 1000 }] });
+  const doc = learning({ failures: ["waiting:next_prompt:question", "waiting:next_prompt:decision", "waiting:tool_failure", "waiting:no_session"].map(cause) });
+  const stops = doc.findings.filter((f) => f.title.startsWith("Reported stop classification: "));
+  assert.equal(stops.length, 2);
+  for (const f of doc.findings) f.figure = { ...f.figure, state: "partial", bound: "lower", reasons: stops.includes(f) ? ["cancelled"] : ["log_truncated"] };
+  assert.ok(L.validateLearning(doc).ok);
+  const note = nodes(render("time", doc)).find((n) => n.className === "partial-note");
+  const line = by(note, "li").map((n) => n.textContent).find((t) => /cancelled/.test(t));
+  assert.equal(line.split("Reported stop classification").length - 1, 1);
+  for (const f of stops) assert.ok(line.includes(f.title.split(": ")[1]), line);
+});
+
 test("unavailable and truncated issue collections cannot read as complete empty improvement lists", () => {
   for (const [verification, truncated, expected] of [
     ["unavailable", false, /improvement evidence.*unavailable|could not.*read.*improvement/i],
