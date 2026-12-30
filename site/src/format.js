@@ -606,15 +606,18 @@
       wrap.title = `Partial: ${d.reason}`;
       if (opts && opts.flag === "short") {
         // In a dense table or a list the cell says "partial" and the reason
-        // sits in its title and in one note for the whole table.
+        // sits in its title and in one note for the whole table. `noted`: the
+        // caller has written that note, so it isn't also read out per figure.
         const flag = doc.createElement("span");
         flag.className = "num-flag";
         flag.textContent = d.marker.startsWith("unverified") ? "unverified" : "partial";
         flag.title = d.reason;
-        const sr = doc.createElement("span");
-        sr.className = "sr-only";
-        sr.textContent = `: ${d.reason}`;
-        flag.appendChild(sr);
+        if (opts.noted !== true) {
+          const sr = doc.createElement("span");
+          sr.className = "sr-only";
+          sr.textContent = `: ${d.reason}`;
+          flag.appendChild(sr);
+        }
         wrap.appendChild(flag);
       } else if (!(opts && opts.flag === false)) {
       const flag = doc.createElement("span");
@@ -761,7 +764,8 @@
     if (ref && Object.prototype.hasOwnProperty.call(ISSUE_TITLES, ref)) return ISSUE_TITLES[ref];
     const t = typeof title === "string" ? title.replace(/^Kaizen:\s*/i, "").trim() : "";
     const m = /^([a-z0-9_-]+) ([a-z_]+) friction(?:, ([a-z_]+))?$/.exec(t);
-    if (m) return `Friction in ${m[1] === "desk" ? "Desk" : m[1]}'s ${m[2].replace(/_/g, " ")}${m[3] ? `, measured by ${m[3].replace(/_/g, " ")}` : ""}.`;
+    // "other" is the kaizen form's word for no particular part.
+    if (m) return `${m[2] === "other" ? `Friction in work with ${m[1] === "desk" ? "Desk" : m[1]}` : `Friction in ${m[1] === "desk" ? "Desk" : m[1]}'s ${m[2].replace(/_/g, " ")}`}${m[3] ? `, measured by ${m[3].replace(/_/g, " ")}` : ""}.`;
     return t || null;
   }
 

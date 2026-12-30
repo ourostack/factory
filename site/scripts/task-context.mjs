@@ -8,7 +8,12 @@ export function projectTaskContext({ job, bytes, facts, validateContextBytes, ch
   if (!validateContextBytes(bytes).ok) return unavailable("invalid_context");
   const record = JSON.parse(bytes.toString("utf8"));
   if (record.job !== job) return unavailable("invalid_context");
-  if (!checkContextAgainstFacts(record, facts).ok) return unavailable("source_changed");
+  // Changed facts hold back a review. A record that was only waiting, or that
+  // explained nothing, had no review to hold back and keeps saying what it said.
+  if (!checkContextAgainstFacts(record, facts).ok) {
+    if (record.state !== "unavailable") return unavailable("source_changed");
+    return unavailable(record.coverage.reasons.includes("review_pending") ? "review_pending" : "not_published");
+  }
   const placements = record.events.map((event) => ({
     event: event.id,
     spans: event.evidence.map((ref) => {

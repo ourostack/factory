@@ -99,5 +99,15 @@
     }
     return { ok: true, codes: [] };
   }
-  return { validateTaskContext, contextSummary, validateContextSummary };
+  // Why a task has or lacks a public story. None of these says there never was one: a waiting
+  // record can replace a published story, and "no_review" covers a review that explained nothing.
+  function contextState(doc) {
+    if (!doc || ["invalid_context", "canonical_source_unavailable"].includes(doc.reason)) return "unread";
+    if (doc.availability === "published") return "published";
+    const why = doc.record ? doc.record.coverage.reasons : [];
+    if (doc.reason === "review_pending" || why.includes("review_pending")) return "pending";
+    if (doc.availability === "withheld" || doc.reason === "source_changed" || why.includes("withheld")) return "held_back";
+    return "no_review";
+  }
+  return { validateTaskContext, contextSummary, validateContextSummary, contextState };
 });

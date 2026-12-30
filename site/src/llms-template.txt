@@ -162,6 +162,16 @@ The site rechecks current public facts, not the reports branch's old snapshot.
 Missing or changed evidence withholds the wording, including in site copies
 of full task reports. `withheld` and `unavailable` never mean no work or no wait.
 
+`rollups/proposals.json` (`factory-proposals/1`) lists every published
+proposal in one read: `contexts[]` holds the same fragments, only those with
+at least one `record.recommendations[]` entry. Each of `tasks` counts once, in
+`stories`, `pending` (waiting for review), `held_back` (reviewed, but its
+session record changed or it isn't public), `no_review` (no review is
+published, whether or not one was tried) or `unread`. These are today's states:
+a waiting task may have had a public story before. When `contexts` is empty, no
+proposal is published if `unread` is 0; otherwise that many tasks' reviews
+couldn't be read and the answer is unknown.
+
 Prerequisite Waiting explains why progress stopped and what was needed
 before continuing; resumption is stated only if observed. Endpoint pairs
 place context, not a newly measured waiting/installation duration, waste,
