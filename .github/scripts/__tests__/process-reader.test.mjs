@@ -365,6 +365,21 @@ test("the change and its interval say what makes them partial and that their dir
   assert.match(note, /higher or lower isn't known\. this applies to: change; 95% bootstrap interval\./);
 });
 
+test("a long table's note comes before it, and names weeks that share a reason together", () => {
+  const doc = everythingPartial();
+  for (const w of doc.evolution.weeks.rows) { w.working_ms.reasons = ["partial"]; w.idle_ms.reasons = ["partial"]; w.flow_efficiency.median.reasons = ["log_truncated"]; }
+  const root = render("overview", doc);
+  for (const title of ["Inspect all finish weeks and their samples", "All 2 captured release groups · inspect tradeoffs"]) {
+    const { children } = by(root, "details").find((d) => d.children[0].textContent === title);
+    const note = children.findIndex((n) => n.className === "partial-note");
+    assert.ok(note > 0 && note < children.findIndex((n) => by(n, "table").length), title);
+  }
+  assert.match(partialGroups(root).find((g) => g.title.startsWith("Inspect all")).notes[0], /this applies to every partial figure here except: working share: 2026-w39, 2026-w40\./);
+  assert.match(partialGroups(root).find((g) => g.title.startsWith("Inspect all")).notes[0], /this applies to: working share: 2026-w39, 2026-w40\./);
+  doc.evolution.weeks.rows[0].working_ms.reasons = ["cancelled"]; doc.evolution.weeks.rows[0].idle_ms.reasons = ["cancelled"];
+  assert.match(partialGroups(render("overview", doc)).find((g) => g.title.startsWith("Inspect all")).notes[0], /this applies to: working and interruptions: 2026-w39\./);
+});
+
 test("nothing marked partial leaves no note, and a week's count of partial tasks is explained on its own", () => {
   const doc = everythingPartial();
   const measure = (value) => {
@@ -376,7 +391,7 @@ test("nothing marked partial leaves no note, and a week's count of partial tasks
   assert.ok(L.validateLearning(doc).ok);
   const groups = partialGroups(render("overview", doc));
   assert.deepEqual(groups.map((g) => g.title), ["Inspect all finish weeks and their samples"]);
-  assert.match(groups[0].notes[0], /a task is counted as partial when its finish day isn't exact/);
+  assert.match(groups[0].notes[0], /a task counts as partial when its finish day isn't exact/);
   for (const w of doc.evolution.weeks.rows) { w.population.n = w.population.N; w.partial_tasks = 0; }
   const none = render("overview", doc);
   assert.equal(nodes(none).filter((n) => n.className === "partial-note").length, 0);

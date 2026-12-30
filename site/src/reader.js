@@ -139,7 +139,13 @@
           const [, lead, name] = /^(.*?: )?(.*)$/.exec(partial[i][0]);
           groups.set(lead || name, [...(groups.get(lead || name) || []), lead ? name : ""]);
         }
-        return [...groups].map(([lead, own]) => `${lead}${own.filter(Boolean).join(", ")}`).join("; ");
+        // "working: W39" and "interruptions: W39" read as "working and interruptions: W39".
+        const shared = new Map();
+        for (const [lead, own] of groups) {
+          const list = own.filter(Boolean).join(", ");
+          if (list) shared.set(list, [...(shared.get(list) || []), lead.slice(0, -2)]); else shared.set(lead, null);
+        }
+        return [...shared].map(([list, leads]) => leads ? `${leads.join(" and ")}: ${list}` : list).join("; ");
       };
       for (const { at, reasons } of lines.values()) {
         const rest = partial.map((_, i) => i).filter((i) => !at.includes(i));
@@ -454,10 +460,10 @@
           return [w.week, `${count(w.population.n)} / ${count(w.population.N)} fully readable; ${count(w.partial_tasks)} partial`,
             figure(w.working_ms), figure(w.idle_ms), median];
         }));
-        const why = partialNote(weeks.rows.flatMap((w) => [[`${w.week}: working`, w.working_ms], [`${w.week}: interruptions`, w.idle_ms],
-          [`${w.week}: working share`, w.flow_efficiency.median]]), weeks.rows.some((w) => w.partial_tasks > 0) ?
-          ["A task is counted as partial when its finish day isn't exact, or when any of its times is partly measured, missing or not yet labeled by the evaluator."] : []);
-        const allWeeks = details("Inspect all finish weeks and their samples", table, ...(why ? [why] : []));
+        const why = partialNote(weeks.rows.flatMap((w) => [[`working: ${w.week}`, w.working_ms], [`interruptions: ${w.week}`, w.idle_ms],
+          [`working share: ${w.week}`, w.flow_efficiency.median]]), weeks.rows.some((w) => w.partial_tasks > 0) ?
+          ["A task counts as partial when its finish day isn't exact, or any of its times is partly measured, missing or not yet labeled."] : []);
+        const allWeeks = details("Inspect all finish weeks and their samples", ...(why ? [why] : []), table);
         allWeeks.dataset.historyWeeks = "";
         box.append(allWeeks);
         const taskDetails = el("div");
@@ -490,8 +496,8 @@
         const why = partialNote(versions.flatMap((v) => columns.map(([label, key]) => [`${name(v)}: ${label.toLowerCase()}`, v[key]])));
         box.append(details(`All ${count(versions.length)} captured release groups · inspect tradeoffs`,
           p("Releases are exposure groups, not timestamps or comparable cohorts. Several releases means mixed exposure. Attention is per accepted outcome; missing acceptance is not zero attention."),
-          tableOf(["Desk release", ...columns.map(([label]) => label)], versions.map((v) => [name(v), ...columns.map(([, key, kind]) => figure(v[key], kind))])),
-          ...(why ? [why] : [])));
+          ...(why ? [why] : []),
+          tableOf(["Desk release", ...columns.map(([label]) => label)], versions.map((v) => [name(v), ...columns.map(([, key, kind]) => figure(v[key], kind))]))));
       } else box.append(p("Release history is unavailable; the present snapshot is not a trend."));
       const changes = learning.improvements.rows.filter((r) => r.card?.version);
       if (changes.length) {
