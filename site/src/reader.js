@@ -117,18 +117,24 @@
       for (const [label, value, kind] of rows) fact(dl, label, figure(value, kind, noted));
       return dl;
     };
-    // Why a group of figures is partial: each reason once, naming the figures it applies to.
+    // Why a group of figures is partial: each reason once. Reasons that apply to the same figures
+    // share a line, and a long list of figures is told by its exceptions.
     function partialNote(rows) {
-      const partial = rows.filter(([, value]) => value.state === "partial"), why = new Map();
-      for (const [label, value] of partial) {
+      const partial = rows.filter(([, value]) => value.state === "partial"), why = new Map(), lines = new Map();
+      partial.forEach(([, value], i) => {
         const reasons = value.reasons.map(F.reasonCore), full = F.describe(value, "hours").reason;
         if (value.bound !== "lower" && value.bound !== "upper" && value.bound_reason !== "bound_not_moved") reasons.push("whether the true figure is higher or lower isn't known");
         else if (value.bound_reason === "bound_not_moved" && full) reasons.push(F.reasonText(value.bound_reason));
-        for (const reason of new Set(reasons)) why.set(reason, [...(why.get(reason) || []), label]);
-      }
+        for (const reason of new Set(reasons)) why.set(reason, [...(why.get(reason) || []), i]);
+      });
       if (!why.size) return null;
-      const list = el("ul");
-      for (const [reason, labels] of why) list.append(el("li", null, `${reason[0].toUpperCase()}${reason.slice(1)}. ${labels.length === partial.length ? "This applies to every partial figure here." : `This applies to: ${labels.join("; ")}.`}`));
+      for (const [reason, at] of why) lines.set(at.join(), { at, reasons: [...(lines.get(at.join())?.reasons || []), `${reason[0].toUpperCase()}${reason.slice(1)}.`] });
+      const list = el("ul"), names = (at) => at.map((i) => partial[i][0]).join("; ");
+      for (const { at, reasons } of lines.values()) {
+        const rest = partial.map((_, i) => i).filter((i) => !at.includes(i));
+        list.append(el("li", null, `${reasons.join(" ")} ${reasons.length > 1 ? "These apply" : "This applies"} to${
+          !rest.length ? " every partial figure here" : rest.length < at.length ? ` every partial figure here except: ${names(rest)}` : `: ${names(at)}`}.`));
+      }
       const note = el("div", "partial-note"); note.append(p("Why figures here are marked partial:"), list);
       return note;
     }
@@ -280,12 +286,12 @@
       const d = F.describe(value, "count");
       return [d.nofn, d.reason].filter(Boolean).join(". ");
     }
-    function findingCard(f, learning, examples = true, returning = null) {
+    function findingCard(f, learning, examples = true, returning = null, noted = false) {
       const card = el("article", "reader-finding"); card.dataset.finding = f.id;
       const cls = f.classification === "classified_waste" ? "Evaluator-classified waste" :
         f.classification === "unclassified" ? "Unclassified work" : f.kind === "host_observation" ? "Host observation" : "Reported stop classification";
       const href = returning ? F.routeWithContext(f.href, { return: returning }) : f.href;
-      card.append(p(cls, "reader-eyebrow"), el("h3", null, f.title), figure(f.figure),
+      card.append(p(cls, "reader-eyebrow"), el("h3", null, f.title), figure(f.figure, "hours", noted),
         p(`${count(f.population.n)} fully readable, finished and labeled of ${count(f.population.N)} considered tasks; ${count(f.affected_tasks.length)} affected task references. Task exposure, not unique factory time.`, "chart-caption"),
         p(f.classification === "classified_waste" ? "This classification is a judgment; its confidence and original evidence are on the finding." :
           "This observation is not automatically avoidable waste. Work elsewhere is not lost factory capacity.", "reader-limit"),
@@ -388,12 +394,14 @@
         const catches = { in_task: "Inside the task", at_review: "At review", after_delivery: "After delivery" };
         const reasons = { agent_error: "Agent error", changed_ask: "Changed request", new_information: "New information", external: "External change" };
         for (const o of b.observations) {
-          const li = el("li"); li.append(`${catches[o.code]}: `, figure(o.figure, "count"), " recorded returns.");
+          const li = el("li"); li.append(`${catches[o.code]}: `, figure(o.figure, "count", true), " recorded returns.");
           const dl = el("dl", "reader-figures");
-          for (const [key, value] of Object.entries(o.by_reason)) fact(dl, reasons[key], figure(value, "count"));
+          for (const [key, value] of Object.entries(o.by_reason)) fact(dl, reasons[key], figure(value, "count", true));
           li.append(details("Why work returned", dl)); list.append(li);
         }
-        box.append(list, p("Returns do not all mean defects: changed requests and new information remain separate. Ordered review/repair cycle timing is unavailable."));
+        const why = partialNote(b.observations.flatMap((o) => [[catches[o.code], o.figure],
+          ...Object.entries(o.by_reason).map(([key, value]) => [`${catches[o.code]} · ${reasons[key]}`, value])]));
+        box.append(list, ...(why ? [why] : []), p("Returns do not all mean defects: changed requests and new information remain separate. Ordered review/repair cycle timing is unavailable."));
       }
       const examples = el("div", "reader-examples");
       for (const s of b.stops) {
@@ -552,11 +560,13 @@
       const findings = section("Findings worth investigating");
       findings.append(p("These findings cover the full cause-rollup population, not just the week above. Parent findings and their stop-classification children overlap; do not sum them.", "chart-caption"));
       const grid = el("div", "reader-columns");
-      for (const f of learning.findings.slice(0, 4)) grid.append(findingCard(f, learning));
+      for (const f of learning.findings.slice(0, 4)) grid.append(findingCard(f, learning, true, null, true));
       findings.append(grid);
+      const why = partialNote(learning.findings.map((f) => [f.title, f.figure]));
+      if (why) findings.append(why);
       if (learning.findings.length > 4) {
         const rest = el("div", "reader-columns");
-        for (const f of learning.findings.slice(4)) rest.append(findingCard(f, learning));
+        for (const f of learning.findings.slice(4)) rest.append(findingCard(f, learning, true, null, true));
         findings.append(details("More supported findings and stop classifications", rest));
       }
       if (!learning.findings.length) findings.append(p("No supported finding is published. Missing observation or classification is not zero waste."));

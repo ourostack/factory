@@ -228,7 +228,7 @@ test("the_reader_refuses_foreign_task_evidence_before_it_can_change_the_followed
   assert.equal(by(root, "button").length, 0)
   assert.equal(by(root, "a").length, 0)
 })
-function learning({ verdict = "too_few_jobs", status = "checked", partial = false } = {}) {
+function learning({ verdict = "too_few_jobs", status = "checked", partial = false, returns = [], failures = [] } = {}) {
   const checks = buildImprovementChecks({
     issues: [{ number: 53, url: "https://github.com/ourostack/factory/issues/53", state: "closed", body: "PRIVATE BODY" }],
     records: [],
@@ -240,12 +240,12 @@ function learning({ verdict = "too_few_jobs", status = "checked", partial = fals
       comparison: { before: { jobs: 0, groups: 0, median: null }, after: { jobs: 20, groups: 9, median: 0 }, change: null, interval: null, direction: null } },
   });
   return L.buildLearning({
-    data: { schema: "factory-site/3", jobs: [{ id: A, lead_time_ms: p(400000) }],
+    data: { schema: "factory-site/3", jobs: [{ id: A, lead_time_ms: p(400000) }], outcomes: { rework: { returns } },
       kaizen_issues: [{ url: "https://github.com/ourostack/factory/issues/53", cause: "waiting:next_prompt",
         resolution: { url: "https://github.com/ourostack/desk/pull/65", merged: true } }] },
     causes: { schema: "desk.factory.rollups/1", basis: "job_hours", n: 1, N: 2, state: "partial", reasons: ["log_truncated"], bound: "lower",
       causes: [{ cause: "waiting:other_task", total_ms: 300000, jobs: [A], spans: [{ job: A, start_ms: 0, end_ms: 300000 }] },
-        { cause: "waiting:next_prompt", total_ms: 33467, jobs: [A], spans: [{ job: A, start_ms: 238212, end_ms: 271679 }] }] },
+        { cause: "waiting:next_prompt", total_ms: 33467, jobs: [A], spans: [{ job: A, start_ms: 238212, end_ms: 271679 }] }, ...failures] },
     history: { evidence: [{ job: A, timeline: { agents: [{ n: 0, parent: null, session: "abc" }, { n: 1, parent: 0, session: "abc" }],
       waits: [{ start_ms: 238212, end_ms: 271679, stop: null, why: "stopped_short", why_source: "evaluator", confidence: "medium", reasons: [] }] } }] },
     checks,
@@ -312,6 +312,30 @@ test("Time & waste says why figures are partial once, and a time before the star
   early.findings[0].examples[0].start_ms = -447036;
   assert.ok(L.validateLearning(early).ok);
   assert.match(render("time", early).textContent, /[^−]7 minutes 27 seconds before task origin/);
+});
+
+test("Time & waste gives every partial finding and recurring count one shared, visible reason", () => {
+  const part = { state: "partial", value: 2, reasons: ["card_dates_shorter_than_work"], bound: "lower" };
+  const doc = learning({ returns: ["in_task", "at_review"].map((caught) => ({ caught, total: part,
+    by_reason: { agent_error: part, changed_ask: m(0), new_information: m(0), external: m(0) } })) });
+  const cut = F.reasonCore("log_truncated").toLowerCase(), missing = F.reasonCore("card_dates_shorter_than_work").toLowerCase();
+  assert.ok(L.validateLearning(doc).ok);
+  const root = render("time", doc), text = root.textContent.toLowerCase();
+  assert.ok(doc.findings.length > 1);
+  assert.equal(text.split(cut).length - 1, 1);
+  assert.equal(text.split(missing).length - 1, 1);
+  assert.equal(nodes(root).filter((n) => n.className === "partial-note").length, 2);
+});
+
+test("reasons for the same partial figures share a line, and a long list is told by its exceptions", () => {
+  const doc = learning({ failures: [{ cause: "waiting:tool_failure", total_ms: 1000, jobs: [A], spans: [{ job: A, start_ms: 0, end_ms: 1000 }] }] });
+  for (const f of doc.findings) f.figure = { ...f.figure, state: "partial", bound: "lower",
+    reasons: f.id === "waiting:next_prompt" ? ["log_truncated"] : ["cancelled", "open_job"] };
+  assert.ok(L.validateLearning(doc).ok);
+  const note = nodes(render("time", doc)).find((n) => n.className === "partial-note"), lines = by(note, "li").map((n) => n.textContent);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /cancelled\..*still open\. These apply to every partial figure here except: Stops awaiting the next prompt\.$/);
+  assert.match(lines[1], /cut short\. This applies to: Stops awaiting the next prompt\.$/);
 });
 
 test("unavailable and truncated issue collections cannot read as complete empty improvement lists", () => {
