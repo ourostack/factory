@@ -342,7 +342,9 @@
         problem.append(p("Original trigger evidence is not published. These are related observations of the mapped measure, not a reconstructed triggering population."));
         const related = row.finding_ids.map((id) => currentLearning.findings.find((f) => f.id === id)).filter(Boolean);
         if (!related.length) problem.append(p("No supported finding-to-card association is published. Inspect the public issue; no task association is inferred."));
-        for (const f of related) problem.append(findingCard(f, currentLearning, true, improvementHref(row.ref)));
+        const why = partialNote(related.map((f) => [f.title, f.figure]));
+        for (const f of related) problem.append(findingCard(f, currentLearning, true, improvementHref(row.ref), !!why));
+        if (why) problem.append(why);
         card.append(problem);
         const change = section("Change and exposure boundary");
         if (row.card) change.append(p(`${measureName(row.card.measure)}; desired direction: ${row.card.direction === "down" ? "lower" : "higher"}. Plugin: ${row.card.plugin}. Countermeasure version boundary: ${row.card.version || "not recorded"}. Job class: ${row.card.job_class}.`));
@@ -515,7 +517,11 @@
       host.append(conclusion, limit, local("Explore Time & waste →", "#/time", "reader-next"));
       const columns = el("div", "reader-columns");
       const finding = section("What the process evidence says");
-      if (f) finding.append(findingCard(f, learning, false));
+      if (f) {
+        const why = partialNote([[f.title, f.figure]]);
+        finding.append(findingCard(f, learning, false, null, !!why));
+        if (why) finding.append(why);
+      }
       else finding.append(p("No supported time finding is available. Inspect task evidence and collection coverage before diagnosing waste."));
       columns.append(finding);
       const result = section("What changed—and what we know");
