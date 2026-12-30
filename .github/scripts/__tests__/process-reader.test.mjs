@@ -228,7 +228,8 @@ test("the_reader_refuses_foreign_task_evidence_before_it_can_change_the_followed
   assert.equal(by(root, "button").length, 0)
   assert.equal(by(root, "a").length, 0)
 })
-function learning({ verdict = "too_few_jobs", status = "checked", partial = false, returns = [], failures = [] } = {}) {
+function learning({ verdict = "too_few_jobs", status = "checked", partial = false, returns = [], failures = [], trend, by_week,
+  comparison = { before: { jobs: 0, groups: 0, median: null }, after: { jobs: 20, groups: 9, median: 0 }, change: null, interval: null, direction: null } } = {}) {
   const checks = buildImprovementChecks({
     issues: [{ number: 53, url: "https://github.com/ourostack/factory/issues/53", state: "closed", body: "PRIVATE BODY" }],
     records: [],
@@ -236,17 +237,16 @@ function learning({ verdict = "too_few_jobs", status = "checked", partial = fals
       plugin: "desk", version: status === "waiting_for_version" ? null : "3.2.0-alpha.108",
       countermeasure: "https://github.com/ourostack/desk/pull/65", evidence_jobs: [] } }),
     checkCard: () => status !== "checked" ? { status } : { status, verdict, state: partial ? "partial" : "measured",
-      reasons: partial ? ["host_records_partly"] : [], jobs: 24, excluded: [{ reason: "open_job", jobs: 4 }],
-      comparison: { before: { jobs: 0, groups: 0, median: null }, after: { jobs: 20, groups: 9, median: 0 }, change: null, interval: null, direction: null } },
+      reasons: partial ? ["host_records_partly"] : [], jobs: 24, excluded: [{ reason: "open_job", jobs: 4 }], comparison },
   });
   return L.buildLearning({
-    data: { schema: "factory-site/3", jobs: [{ id: A, lead_time_ms: p(400000) }], outcomes: { rework: { returns } },
+    data: { schema: "factory-site/3", jobs: [{ id: A, lead_time_ms: p(400000) }], outcomes: { rework: { returns } }, trend,
       kaizen_issues: [{ url: "https://github.com/ourostack/factory/issues/53", cause: "waiting:next_prompt",
         resolution: { url: "https://github.com/ourostack/desk/pull/65", merged: true } }] },
     causes: { schema: "desk.factory.rollups/1", basis: "job_hours", n: 1, N: 2, state: "partial", reasons: ["log_truncated"], bound: "lower",
       causes: [{ cause: "waiting:other_task", total_ms: 300000, jobs: [A], spans: [{ job: A, start_ms: 0, end_ms: 300000 }] },
         { cause: "waiting:next_prompt", total_ms: 33467, jobs: [A], spans: [{ job: A, start_ms: 238212, end_ms: 271679 }] }, ...failures] },
-    history: { evidence: [{ job: A, timeline: { agents: [{ n: 0, parent: null, session: "abc" }, { n: 1, parent: 0, session: "abc" }],
+    history: { by_week, evidence: [{ job: A, timeline: { agents: [{ n: 0, parent: null, session: "abc" }, { n: 1, parent: 0, session: "abc" }],
       waits: [{ start_ms: 238212, end_ms: 271679, stop: null, why: "stopped_short", why_source: "evaluator", confidence: "medium", reasons: [] }] } }] },
     checks,
   });
@@ -285,27 +285,102 @@ test("overview leads with the published finding, a material limit and an actual 
   assert.match(root.textContent, /task mix|comparable/i);
 });
 
-for (const page of ["overview", "improvements"]) {
-  test(`${page} visibly explains partial findings once per group`, () => {
-    const doc = learning();
-    const row = doc.improvements.rows[0];
-    assert.ok(L.validateLearning(doc).ok);
-    const root = page === "overview" ? render(page, doc) : render(page, doc, [], row.ref);
-    const title = page === "overview" ? "What the process evidence says" : "Observed problem and related work";
-    const group = by(root, "section").find((s) => s.children.some((n) => n.tagName === "H2" && n.textContent === title));
-    const cards = nodes(group).filter((n) => n.className === "reader-finding");
-    const notes = nodes(group).filter((n) => n.className === "partial-note");
-    assert.equal(cards.length, 1);
-    assert.equal(notes.length, 1);
-    assert.equal(notes[0].textContent.toLowerCase().split(F.reasonCore("log_truncated").toLowerCase()).length - 1, 1);
-    assert.equal(group.textContent.toLowerCase().split(F.reasonCore("log_truncated").toLowerCase()).length - 1, 1);
-    assert.equal(cards.flatMap(nodes).filter((n) => n.className === "sr-only").length, 0);
+// Every figure the two pages could draw, each made partial where the contract allows it, so a new
+// figure is covered as soon as it's published. Reasons alternate, so one note can't stand for all.
+function everythingPartial() {
+  const B = "b".repeat(32);
+  const jobs = [A, B].map((job) => ({ job, status: m("done"), lead_time_ms: m(400000), working_ms: m(200000), idle_ms: m(200000) }));
+  const by_week = buildByWeek({ stackup: { jobs }, tasks: { jobs: [] },
+    finishDates: new Map([[A, { ...m("2026-09-22"), basis: "desk_transition" }], [B, { ...m("2026-09-29"), basis: "desk_transition" }]]) });
+  const doc = learning({ partial: true, verdict: "confirmed", by_week,
+    comparison: { before: { jobs: 10, groups: 6, median: 900000 }, after: { jobs: 10, groups: 6, median: 300000 }, change: -600000, interval: [-700000, -500000], direction: "down" },
+    trend: ["3.2.1", "mixed"].map((version) => ({ version, jobs: m(9), accepted: m(5), sent_back: m(1), first_pass_yield: m(0.8),
+      attention: { ...m(60000), kind: "rollup", n: 5, N: 5, of: "accepted outcomes", out_of_scope: 0 }, flow_efficiency: m(0.5) })) });
+  assert.ok(L.validateLearning(doc).ok);
+  let n = 0;
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (typeof value.state === "string" && Array.isArray(value.reasons) && !("low" in value)) {
+      if (value.state === "partial") return;
+      const was = { ...value };
+      if (was.state === "unavailable") value.value = 1;
+      Object.assign(value, { state: "partial", bound: "lower", reasons: [["log_truncated", "awaiting_signoff", "session_open"][n++ % 3]] });
+      if (!L.validateLearning(doc).ok) { for (const k of Object.keys(value)) delete value[k]; Object.assign(value, was); }
+      return;
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(doc);
+  for (const w of doc.evolution.weeks.rows) { w.population.n = 0; w.partial_tasks = w.population.N; }
+  assert.ok(L.validateLearning(doc).ok);
+  return doc;
+}
+// The markers of partial figures in one section or disclosure, and the notes there: not those of a
+// section or disclosure inside it, which has its own.
+function partialGroups(root) {
+  const groups = [];
+  const visit = (node, group) => {
+    if (typeof node === "string" ? /\((?:partial|unverified)\b|\d partial\b/.test(node) : node.className === "num-flag") {
+      group.marked.push({ text: typeof node === "string" ? node : node.textContent, reason: node.title });
+    }
+    if (typeof node === "string") return;
+    if (node.className === "partial-note") { group.notes.push(node.textContent.toLowerCase()); return; }
+    if (["SECTION", "DETAILS"].includes(node.tagName)) {
+      const title = node.children.find((n) => ["H2", "H3", "SUMMARY"].includes(n.tagName));
+      groups.push(group = { title: title?.textContent, marked: [], notes: [] });
+    }
+    if (node._text) visit(node._text, group);
+    node.children.forEach((n) => visit(n, group));
+  };
+  groups.push({ title: "the page itself", marked: [], notes: [] });
+  visit(root, groups[0]);
+  return groups.filter((g) => g.marked.length || g.notes.length);
+}
 
-    for (const f of doc.findings) f.figure = m(f.figure.value);
-    const measured = page === "overview" ? render(page, doc) : render(page, doc, [], row.ref);
-    assert.equal(nodes(measured).filter((n) => n.className === "partial-note").length, 0);
+for (const [page, titles] of [
+  ["overview", ["the page itself", "Inspect all finish weeks and their samples", "2026-W39 · contributing tasks", "2026-W40 · contributing tasks",
+    "All 2 captured release groups · inspect tradeoffs", "What these populations cover"]],
+  ["improvements", ["Observed problem and related work", "Current check: sample and measured change"]],
+]) {
+  test(`${page} says why in plain view, once, wherever anything is marked partial`, () => {
+    const doc = everythingPartial(), root = render(page, doc, [], page === "improvements" ? doc.improvements.rows[0].ref : undefined);
+    const groups = partialGroups(root);
+    assert.deepEqual(groups.map((g) => g.title), titles);
+    for (const { title, marked, notes } of groups) {
+      assert.ok(marked.length, `${title}: a note with nothing marked partial`);
+      assert.equal(notes.length, 1, `${title}: ${marked.map((x) => x.text).join(", ")} need one note`);
+      for (const { reason } of marked) if (reason) assert.ok(notes[0].includes(reason.toLowerCase().replace(/, so .*$/, "")), `${title} doesn't say: ${reason}`);
+      for (const code of ["log_truncated", "awaiting_signoff", "session_open", "host_records_partly"]) {
+        assert.ok(notes[0].split(F.reasonCore(code).toLowerCase()).length <= 2, `${title} repeats ${code}`);
+      }
+    }
+    assert.equal(nodes(root).filter((n) => n.className === "sr-only").length, 0, "a reason in view isn't read out again from hidden text");
   });
 }
+
+test("the change and its interval say what makes them partial and that their direction isn't known", () => {
+  const doc = everythingPartial(), root = render("improvements", doc, [], doc.improvements.rows[0].ref);
+  const note = partialGroups(root).find((g) => g.title.startsWith("Current check")).notes[0];
+  assert.ok(note.includes(F.reasonCore("host_records_partly").toLowerCase()));
+  assert.match(note, /higher or lower isn't known\. this applies to: change; 95% bootstrap interval\./);
+});
+
+test("nothing marked partial leaves no note, and a week's count of partial tasks is explained on its own", () => {
+  const doc = everythingPartial();
+  const measure = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (value.state === "partial" && "value" in value) { value.state = "measured"; value.reasons = []; delete value.bound; delete value.bound_reason; }
+    else Object.values(value).forEach(measure);
+  };
+  measure(doc.scope); measure(doc.findings); measure(doc.evolution);
+  assert.ok(L.validateLearning(doc).ok);
+  const groups = partialGroups(render("overview", doc));
+  assert.deepEqual(groups.map((g) => g.title), ["Inspect all finish weeks and their samples"]);
+  assert.match(groups[0].notes[0], /a task is counted as partial when its finish day isn't exact/);
+  for (const w of doc.evolution.weeks.rows) { w.population.n = w.population.N; w.partial_tasks = 0; }
+  const none = render("overview", doc);
+  assert.equal(nodes(none).filter((n) => n.className === "partial-note").length, 0);
+});
 
 test("missing or malformed learning withholds only the learning view, never claims a healthy empty factory", () => {
   const root = render("overview", L.buildLearning({}));
