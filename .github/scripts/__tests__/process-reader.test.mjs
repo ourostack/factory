@@ -285,6 +285,28 @@ test("overview leads with the published finding, a material limit and an actual 
   assert.match(root.textContent, /task mix|comparable/i);
 });
 
+for (const page of ["overview", "improvements"]) {
+  test(`${page} visibly explains partial findings once per group`, () => {
+    const doc = learning();
+    const row = doc.improvements.rows[0];
+    assert.ok(L.validateLearning(doc).ok);
+    const root = page === "overview" ? render(page, doc) : render(page, doc, [], row.ref);
+    const title = page === "overview" ? "What the process evidence says" : "Observed problem and related work";
+    const group = by(root, "section").find((s) => s.children.some((n) => n.tagName === "H2" && n.textContent === title));
+    const cards = nodes(group).filter((n) => n.className === "reader-finding");
+    const notes = nodes(group).filter((n) => n.className === "partial-note");
+    assert.equal(cards.length, 1);
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].textContent.toLowerCase().split(F.reasonCore("log_truncated").toLowerCase()).length - 1, 1);
+    assert.equal(group.textContent.toLowerCase().split(F.reasonCore("log_truncated").toLowerCase()).length - 1, 1);
+    assert.equal(cards.flatMap(nodes).filter((n) => n.className === "sr-only").length, 0);
+
+    for (const f of doc.findings) f.figure = m(f.figure.value);
+    const measured = page === "overview" ? render(page, doc) : render(page, doc, [], row.ref);
+    assert.equal(nodes(measured).filter((n) => n.className === "partial-note").length, 0);
+  });
+}
+
 test("missing or malformed learning withholds only the learning view, never claims a healthy empty factory", () => {
   const root = render("overview", L.buildLearning({}));
   assert.match(root.textContent, /does not yet establish/);
