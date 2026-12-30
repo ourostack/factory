@@ -281,7 +281,7 @@ test("withheld and source-changed contexts explain themselves without leaking or
   for (const [context, words] of [
     [{ schema: "factory-task-context/1", job: JOB, availability: "withheld", reason: "review_pending", record: null, placements: [] }, /pending/i],
     [{ schema: "factory-task-context/1", job: JOB, availability: "unavailable", reason: "source_changed", record: null, placements: [] }, /changed after it was reviewed/i],
-    [null, /no reviewed story has been published/i],
+    [null, /no reviewed story is published/i],
   ]) {
     const m = await mount({ details: [[SESSION, bound(context)]] });
     await m.go(`#/session/${SESSION}`);
@@ -443,9 +443,7 @@ test("a proposal link opens its own card when two tasks share a proposal's code"
     assert.ok(links(lit[0]).includes(`#/sessions?task=${job}`));
     assert.equal(new Set(cards(m).map((n) => n.getAttribute("id"))).size, 2);
   }
-  await mount({ proposals: both, hash: `#/mend?session=${SESSION}&focus=${code}` });
-  assert.ok(links(doc.activeElement).includes(`#/sessions?task=${JOB}`), "an older link still opens the one from its session");
-  const vague = await mount({ proposals: both, hash: `#/mend?focus=${code}` });
+  const vague = await mount({ proposals: both, hash: `#/mend?session=${SESSION}&focus=${code}` });
   assert.match(vague.host.textContent, /doesn.t say which of 2 proposals it means/);
   assert.equal(cards(vague).filter((n) => /is-focus/.test(n.getAttribute("class"))).length, 0);
 });
@@ -567,6 +565,8 @@ test("rows a search makes alike show their codes, and stand-in words or short co
   assert.match(m.host.textContent, /No session matches “10”.*A code needs at least its first three characters/);
   search(m, "100");
   assert.ok(row(m, 1) && row(m, 2));
+  search(m, "restore d");
+  assert.doesNotMatch(m.host.textContent, /A code needs/, "a name search that found something needs no word about codes");
   const lost = await mount({ catalog: catalogOf([one, two]), tasks: () => Promise.reject(new Error("offline")) });
   for (const word of ["loaded", "task", "name"]) {
     search(lost, word);

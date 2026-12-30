@@ -34,7 +34,7 @@
   const CAUGHT_SHORT = { in_task: "during", at_review: "review", after_delivery: "after" };
   const KINDS = { work: "Work", waiting: "Waiting for a prerequisite", result: "Result" };
   const UNWRITTEN = {
-    not_published: "No reviewed story has been published for this task.",
+    not_published: "No reviewed story is published for this task.",
     source_changed: "A review exists, but the session record changed after it was reviewed, so the story is held back until it is reviewed again.",
     invalid_context: "A review was found but it failed its checks, so none of it is shown.",
     canonical_source_unavailable: "The reviewed-story source couldn’t be read when this was built.",
@@ -542,7 +542,7 @@
         const rows = sorted.filter((r) => words.every((w) => host(r.host).toLowerCase().includes(w) || codeStarts(r.id, w) || r.jobs.some((job) => jobMatch(job, w))));
         const left = rows.length - state.shown, alike = lookalikes(rows, words);
         list.replaceChildren(...rows.slice(0, state.shown).map((r, i) => shelfItem(r, i, longest, { words, code: alike.has(r.id) || words.some((w) => codeStarts(r.id, w)) })));
-        const named = state.namesSource.kind === "ok", short = words.some((w) => w.length < 3 && /^[0-9a-f]+$/.test(w));
+        const named = state.namesSource.kind === "ok", short = !rows.length && words.some((w) => w.length < 3 && /^[0-9a-f]+$/.test(w));
         found.textContent = !asked ? "" : [rows.length ? `${count(rows.length)} of ${plural(sorted.length, "session")}.`
           : named ? `No session matches “${asked}”. Try part of a task’s name, or the start of a code.` : `No code or app matches “${asked}”.`,
         named ? null : `Task names ${state.namesSource.kind === "none" ? "aren’t published in this build" : "couldn’t be loaded"}, so they weren’t searched.`,
@@ -989,13 +989,8 @@
 
     // ---------- what to mend ----------
     const ideaId = (p) => `idea-${p.job}-${p.rec.id}`;
-    // A proposal's code is unique only within its task. A link without the task still opens the one it can only mean.
-    function linked(list, route) {
-      const same = list.filter((p) => p.rec.id === route.focus && (!route.task || p.job === route.task));
-      if (same.length < 2 || !route.session) return same;
-      const near = same.filter((p) => p.sessions.has(route.session));
-      return near.length ? near : same;
-    }
+    // A proposal's code is unique only within its task. A link without the task opens one only when it can mean no other.
+    const linked = (list, route) => list.filter((p) => p.rec.id === route.focus && (!route.task || p.job === route.task));
     function proposalCard(p, focused) {
       const r = p.rec;
       const seen = [...p.sessions];
