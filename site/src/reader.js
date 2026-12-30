@@ -107,23 +107,35 @@
     const details = (title, ...children) => {
       const d = el("details", "reader-details"); d.append(el("summary", null, title), ...children); return d;
     };
-    // A partial figure here never carries its own reason: whoever draws it, or writes it with
-    // `words`, puts one partialNote in the same section or disclosure.
-    const figure = (value, kind = "hours") => F.render(doc, value, kind, { flag: "short", noted: true });
+    // Drawing a figure, or writing one in a sentence, also records it, and `noted` makes the
+    // group's note from that record. So no figure can be left out of the note that explains it,
+    // and one drawn outside any group is explained at the end of its page.
+    let drawn = [];
+    const record = (label, value) => {
+      if (value.state === "partial" && !drawn.some(([l, v]) => l === label && v.reasons === value.reasons)) drawn.push([label, value]);
+    };
+    const figure = (label, value, kind = "hours") => { record(label, value); return F.render(doc, value, kind, { flag: "short", noted: true }); };
+    const written = (label, value, kind) => { record(label, value); return words(value, kind); };
+    const signed = (label, value, kind) => { record(label, value); return signedFigure(value, kind); };
+    const noted = (draw, others) => {
+      const outer = drawn;
+      drawn = [];
+      try { const content = draw(), note = partialNote(drawn, others); return [content, note ? [note] : []]; } finally { drawn = outer; }
+    };
     const fact = (parent, label, value) => {
       const div = el("div"), dd = el("dd");
       dd.append(value); div.append(el("dt", null, label), dd); parent.append(div);
     };
     const figures = (rows) => {
       const dl = el("dl", "reader-figures");
-      for (const [label, value, kind] of rows) fact(dl, label, figure(value, kind));
+      for (const [label, value, kind] of rows) fact(dl, label, figure(label, value, kind));
       return dl;
     };
     // Why a group of figures is partial: each reason once. Reasons that apply to the same figures
     // share a line, and a long list of figures is told by its exceptions. `others` are whole
     // lines for something marked partial that isn't a stated figure, such as a count of tasks.
-    function partialNote(rows, others = []) {
-      const partial = rows.filter(([, value]) => value.state === "partial"), why = new Map(), lines = new Map();
+    function partialNote(partial, others = []) {
+      const why = new Map(), lines = new Map();
       partial.forEach(([, value], i) => {
         const reasons = value.reasons.map(F.reasonCore), full = F.describe(value, "hours").reason;
         if (value.bound !== "lower" && value.bound !== "upper" && value.bound_reason !== "bound_not_moved") reasons.push("whether the true figure is higher or lower isn't known");
@@ -142,10 +154,10 @@
         // "working: W39" and "interruptions: W39" read as "working and interruptions: W39".
         const shared = new Map();
         for (const [lead, own] of groups) {
-          const list = own.filter(Boolean).join(", ");
-          if (list) shared.set(list, [...(shared.get(list) || []), lead.slice(0, -2)]); else shared.set(lead, null);
+          const list = own.filter(Boolean).join(", "), key = list ? `: ${list}` : lead;
+          shared.set(key, [...(shared.get(key) || []), ...(list ? [lead.slice(0, -2)] : [])]);
         }
-        return [...shared].map(([list, leads]) => leads ? `${leads.join(" and ")}: ${list}` : list).join("; ");
+        return [...shared].map(([key, leads]) => `${leads.join(" and ")}${key}`).join("; ");
       };
       for (const { at, reasons } of lines.values()) {
         const rest = partial.map((_, i) => i).filter((i) => !at.includes(i));
@@ -305,7 +317,7 @@
       const cls = f.classification === "classified_waste" ? "Evaluator-classified waste" :
         f.classification === "unclassified" ? "Unclassified work" : f.kind === "host_observation" ? "Host observation" : "Reported stop classification";
       const href = returning ? F.routeWithContext(f.href, { return: returning }) : f.href;
-      card.append(p(cls, "reader-eyebrow"), el("h3", null, f.title), ...(brief ? [] : [figure(f.figure)]),
+      card.append(p(cls, "reader-eyebrow"), el("h3", null, f.title), ...(brief ? [] : [figure(f.title, f.figure)]),
         p(`${count(f.population.n)} fully readable, finished and labeled of ${count(f.population.N)} considered tasks; ${count(f.affected_tasks.length)} affected task references. Task exposure, not unique factory time.`, "chart-caption"),
         p(f.classification === "classified_waste" ? "This classification is a judgment; its confidence and original evidence are on the finding." :
           "This observation is not automatically avoidable waste. Work elsewhere is not lost factory capacity.", "reader-limit"),
@@ -348,9 +360,8 @@
         problem.append(p("Original trigger evidence is not published. These are related observations of the mapped measure, not a reconstructed triggering population."));
         const related = row.finding_ids.map((id) => currentLearning.findings.find((f) => f.id === id)).filter(Boolean);
         if (!related.length) problem.append(p("No supported finding-to-card association is published. Inspect the public issue; no task association is inferred."));
-        const why = partialNote(related.map((f) => [f.title, f.figure]));
-        for (const f of related) problem.append(findingCard(f, currentLearning, { returning: improvementHref(row.ref) }));
-        if (why) problem.append(why);
+        const [cards, why] = noted(() => related.map((f) => findingCard(f, currentLearning, { returning: improvementHref(row.ref) })));
+        problem.append(...cards, ...why);
         card.append(problem);
         const change = section("Change and exposure boundary");
         if (row.card) change.append(p(`${measureName(row.card.measure)}; desired direction: ${row.card.direction === "down" ? "lower" : "higher"}. Plugin: ${row.card.plugin}. Countermeasure version boundary: ${row.card.version || "not recorded"}. Job class: ${row.card.job_class}.`));
@@ -372,23 +383,23 @@
         if (row.reasons.length) box.append(p(`Published check reasons: ${row.reasons.join(", ")}.`));
         return box;
       }
-      const kind = kindOf(row.card.measure), dl = el("dl", "reader-figures");
-      for (const [label, sample] of [["Before", row.before], ["After", row.after]]) {
-        const span = el("span"); span.append(figure(sample.median, kind),
-          p(`${count(sample.jobs)} tasks; ${count(sample.groups)} independent groups.`, "chart-caption"));
-        fact(dl, `${label} median · ${measureName(row.card.measure)}`, span);
-      }
-      const marked = [["Before median", row.before.median], ["After median", row.after.median], ["Change", row.change]];
-      fact(dl, "Change · after minus before", signedFigure(row.change, kind));
-      if (row.interval) {
-        const endpoint = (value) => ({ state: row.interval.state, value, reasons: row.interval.reasons,
-          ...(row.interval.bound ? { bound: row.interval.bound } : {}) });
-        const low = endpoint(row.interval.low), high = endpoint(row.interval.high);
-        marked.push(["95% bootstrap interval", low]);
-        fact(dl, "95% bootstrap interval", `${signedFigure(low, kind)} to ${signedFigure(high, kind)}`);
-      } else fact(dl, "95% bootstrap interval", "Unavailable; this check did not establish an interval.");
-      const why = partialNote(marked);
-      box.append(dl, ...(why ? [why] : []), p(`Measurement state: ${row.measurement_state}${row.measurement_state === "partial" ? "; side medians retain lower bounds, differences and intervals have unknown capture direction" : ""}. ${count(row.sample_jobs)} source task records considered.`),
+      const kind = kindOf(row.card.measure);
+      const [dl, why] = noted(() => {
+        const list = el("dl", "reader-figures"), interval = "95% bootstrap interval";
+        for (const [label, sample] of [["Before median", row.before], ["After median", row.after]]) {
+          const span = el("span"); span.append(figure(label, sample.median, kind),
+            p(`${count(sample.jobs)} tasks; ${count(sample.groups)} independent groups.`, "chart-caption"));
+          fact(list, `${label} · ${measureName(row.card.measure)}`, span);
+        }
+        fact(list, "Change · after minus before", signed("Change", row.change, kind));
+        if (row.interval) {
+          const endpoint = (value) => signed(interval, { state: row.interval.state, value, reasons: row.interval.reasons,
+            ...(row.interval.bound ? { bound: row.interval.bound } : {}) }, kind);
+          fact(list, interval, `${endpoint(row.interval.low)} to ${endpoint(row.interval.high)}`);
+        } else fact(list, interval, "Unavailable; this check did not establish an interval.");
+        return list;
+      });
+      box.append(dl, ...why, p(`Measurement state: ${row.measurement_state}${row.measurement_state === "partial" ? "; side medians retain lower bounds, differences and intervals have unknown capture direction" : ""}. ${count(row.sample_jobs)} source task records considered.`),
         p("Task mix and capture changes are not controlled. A before/after difference does not establish causation; a partial bound is not an exact effect.", "reader-limit"));
       if (row.excluded.length) {
         const list = el("ul");
@@ -413,15 +424,15 @@
         const list = el("ul");
         const catches = { in_task: "Inside the task", at_review: "At review", after_delivery: "After delivery" };
         const reasons = { agent_error: "Agent error", changed_ask: "Changed request", new_information: "New information", external: "External change" };
-        for (const o of b.observations) {
-          const li = el("li"); li.append(`${catches[o.code]}: `, figure(o.figure, "count"), " recorded returns.");
-          const dl = el("dl", "reader-figures");
-          for (const [key, value] of Object.entries(o.by_reason)) fact(dl, reasons[key], figure(value, "count"));
-          li.append(details("Why work returned", dl)); list.append(li);
-        }
-        const why = partialNote(b.observations.flatMap((o) => [[catches[o.code], o.figure],
-          ...Object.entries(o.by_reason).map(([key, value]) => [`${catches[o.code]} · ${reasons[key]}`, value])]));
-        box.append(list, ...(why ? [why] : []), p("Returns do not all mean defects: changed requests and new information remain separate. Ordered review/repair cycle timing is unavailable."));
+        const [, why] = noted(() => {
+          for (const o of b.observations) {
+            const li = el("li"), caught = catches[o.code]; li.append(`${caught}: `, figure(caught, o.figure, "count"), " recorded returns.");
+            const dl = el("dl", "reader-figures");
+            for (const [key, value] of Object.entries(o.by_reason)) fact(dl, reasons[key], figure(`${caught} · ${reasons[key]}`, value, "count"));
+            li.append(details("Why work returned", dl)); list.append(li);
+          }
+        });
+        box.append(list, ...why, p("Returns do not all mean defects: changed requests and new information remain separate. Ordered review/repair cycle timing is unavailable."));
       }
       const examples = el("div", "reader-examples");
       for (const s of b.stops) {
@@ -453,17 +464,14 @@
       const weeks = learning.evolution.weeks;
       if (weeks.rows.length) {
         box.append(p(`${count(weeks.rows.length)} available finish weeks; the whole published history is below, not a fixed short lookback. Weekly production time is unavailable. These are recorded task windows, summed as task exposure.`));
-        const table = tableOf(["Finish week (UTC)", "Included / considered", "Recorded working", "Recorded interruptions", "Working share · median"], weeks.rows.map((w) => {
-          const median = el("span");
-          median.append(figure(w.flow_efficiency.median, "pct1"),
+        const [table, why] = noted(() => tableOf(["Finish week (UTC)", "Included / considered", "Recorded working", "Recorded interruptions", "Working share · median"], weeks.rows.map((w) => {
+          const working = figure(`working: ${w.week}`, w.working_ms), idle = figure(`interruptions: ${w.week}`, w.idle_ms), median = el("span");
+          median.append(figure(`working share: ${w.week}`, w.flow_efficiency.median, "pct1"),
             p(`${count(w.flow_efficiency.n)} of ${count(w.flow_efficiency.N)} tasks support this median.`, "chart-caption"));
-          return [w.week, `${count(w.population.n)} / ${count(w.population.N)} fully readable; ${count(w.partial_tasks)} partial`,
-            figure(w.working_ms), figure(w.idle_ms), median];
-        }));
-        const why = partialNote(weeks.rows.flatMap((w) => [[`working: ${w.week}`, w.working_ms], [`interruptions: ${w.week}`, w.idle_ms],
-          [`working share: ${w.week}`, w.flow_efficiency.median]]), weeks.rows.some((w) => w.partial_tasks > 0) ?
+          return [w.week, `${count(w.population.n)} / ${count(w.population.N)} fully readable; ${count(w.partial_tasks)} partial`, working, idle, median];
+        })), weeks.rows.some((w) => w.partial_tasks > 0) ?
           ["A task counts as partial when its finish day isn't exact, or any of its times is partly measured, missing or not yet labeled."] : []);
-        const allWeeks = details("Inspect all finish weeks and their samples", ...(why ? [why] : []), table);
+        const allWeeks = details("Inspect all finish weeks and their samples", ...why, table);
         allWeeks.dataset.historyWeeks = "";
         box.append(allWeeks);
         const taskDetails = el("div");
@@ -471,18 +479,14 @@
           const s = el("section");
           s.append(el("h3", null, `${w.week} · contributing tasks`),
             p(`Finish-day precision: ${count(w.date_counts.measured)} exact, ${count(w.date_counts.before)} on/before, ${count(w.date_counts.after)} on/after, ${count(w.date_counts.unknown)} direction unknown. ${count(w.unsplit.n)} task windows lack a split.`));
-          const ul = el("ul"), elapsed = [];
-          for (const id of w.jobs) {
+          const [items, why] = noted(() => w.jobs.map((id) => {
             const t = weeks.tasks.find((row) => row.job === id), li = el("li");
             li.append(local(taskLabel(id), `#/task/${id}`));
-            if (t) {
-              li.append(` · ${F.finishLabel(t.finish_date)} · recorded elapsed `, figure(t.lead_time_ms));
-              elapsed.push([taskLabel(id), t.lead_time_ms]);
-            }
-            ul.append(li);
-          }
-          const why = partialNote(elapsed);
-          s.append(...(why ? [why] : []), ul); taskDetails.append(s);
+            if (t) li.append(` · ${F.finishLabel(t.finish_date)} · recorded elapsed `, figure(taskLabel(id), t.lead_time_ms));
+            return li;
+          }));
+          const ul = el("ul"); ul.append(...items);
+          s.append(...why, ul); taskDetails.append(s);
         }
         taskDetails.append(p(`${count(weeks.unplaced.n)} finished tasks cannot be placed in a week. No finish day is invented.`));
         for (const id of weeks.unplaced.jobs) taskDetails.append(local(`${taskLabel(id)} · finish week unavailable`, `#/task/${id}`));
@@ -493,11 +497,11 @@
         const columns = [["Task records", "jobs", "count"], ["Accepted", "accepted", "count"], ["Sent back", "sent_back", "count"],
           ["First-pass yield", "first_pass_yield", "pct1"], ["Attention / accepted", "attention", "hours"], ["Working share", "flow_efficiency", "pct1"]];
         const name = (v) => v.version === "mixed" ? "Several releases" : v.version;
-        const why = partialNote(versions.flatMap((v) => columns.map(([label, key]) => [`${name(v)}: ${label.toLowerCase()}`, v[key]])));
+        const [table, why] = noted(() => tableOf(["Desk release", ...columns.map(([label]) => label)], versions.map((v) => [name(v),
+          ...columns.map(([label, key, kind]) => figure(`${name(v)}: ${label.toLowerCase()}`, v[key], kind))])));
         box.append(details(`All ${count(versions.length)} captured release groups · inspect tradeoffs`,
           p("Releases are exposure groups, not timestamps or comparable cohorts. Several releases means mixed exposure. Attention is per accepted outcome; missing acceptance is not zero attention."),
-          ...(why ? [why] : []),
-          tableOf(["Desk release", ...columns.map(([label]) => label)], versions.map((v) => [name(v), ...columns.map(([, key, kind]) => figure(v[key], kind))]))));
+          ...why, table));
       } else box.append(p("Release history is unavailable; the present snapshot is not a trend."));
       const changes = learning.improvements.rows.filter((r) => r.card?.version);
       if (changes.length) {
@@ -527,14 +531,13 @@
     function overview(host, learning, issues = []) {
       validate(learning); currentLearning = learning; host.replaceChildren();
       const f = learning.findings.find((r) => r.id === learning.overview.finding);
-      const conclusion = p(f ? `${f.title}: ${words(f.figure)} of recorded task exposure. This is an observation to investigate, not a proven saving.` :
-        learning.overview.conclusion, "reader-conclusion");
+      const [conclusion, why] = noted(() => p(f ? `${f.title}: ${written(f.title, f.figure)} of recorded task exposure. This is an observation to investigate, not a proven saving.` :
+        learning.overview.conclusion, "reader-conclusion"));
       conclusion.id = "overview-conclusion"; conclusion.dataset.role = "conclusion";
       const limit = p(`These task windows overlap; work elsewhere is not proven waste. ${learning.scope.capture.state === "unavailable" ?
         "Capture coverage is unknown." : learning.scope.capture.state === "partial" || learning.scope.capture.value < 1 ? "Capture is incomplete." : "Capture covers the published population, not all possible work."}`, "reader-limit");
       limit.dataset.role = "caveat";
-      const why = f && partialNote([[f.title, f.figure]]);
-      host.append(conclusion, limit, local("Explore Time & waste →", "#/time", "reader-next"), ...(why ? [why] : []));
+      host.append(conclusion, limit, local("Explore Time & waste →", "#/time", "reader-next"), ...why);
       const columns = el("div", "reader-columns");
       const finding = section("What the process evidence says");
       // The opening sentence has this finding's figure and why it's partial.
@@ -551,8 +554,8 @@
         ["Accepted outcomes · all", learning.scope.accepted_outcomes, "count"], ["Task reports", learning.scope.task_reports, "count"],
         ["Tasks with a recorded window", learning.scope.timed_tasks, "count"], ["Human attention per accepted outcome", learning.scope.attention, "hours"],
         ["Capture coverage", learning.scope.capture, "pct1"]];
-      const scopeWhy = partialNote(scope);
-      context.append(figures(scope), ...(scopeWhy ? [scopeWhy] : []),
+      const [covered, scopeWhy] = noted(() => figures(scope));
+      context.append(covered, ...scopeWhy,
         p("Accepted outcomes are not the timed-task subset. Attention is an estimate, not the duration of human stops. A thin sample cannot support a factory-wide claim.", "reader-limit"),
         p("Monitoring or review may be incomplete. This is not an all-clear."), local("Inspect Data health", "#/store"));
       host.append(details("Population, human attention and capture limits", context), jsonLink());
@@ -573,11 +576,10 @@
           ["Corrective work · evaluator", w.by_waste_ms.defects || { state: "unavailable", reasons: ["not_labeled"] }, "hours"],
           ["Work not yet labeled", w.not_labeled_ms, "hours"]];
         const other = [...Object.entries(w.by_waste_ms).map(([key, f]) => [CLASS[key], f]), ["Agents working, not labeled", w.agents_working_unlabeled_ms]];
+        const [[shown, table], why] = noted(() => [figures(main),
+          tableOf(["Classification", "Recorded time"], other.map(([label, f]) => [label, figure(label, f)]))]);
         content.append(p(`${w.week}: ${count(w.population.n)} fully readable, finished and labeled of ${count(w.population.N)} considered tasks. Production time unavailable in this weekly rollup; the distinct recorded-window clock follows.`),
-          figures(main));
-        const note = partialNote([...main, ...other]);
-        if (note) content.append(note);
-        content.append(details("Other classified work and unclassified work", tableOf(["Classification", "Recorded time"], other.map(([label, f]) => [label, figure(f)]))),
+          shown, ...why, details("Other classified work and unclassified work", table),
           p("Acceptance waits sit outside production. Classified work stays inside working time; interruptions are a separate clock split.", "chart-caption"));
       };
       if (weeks.length > 1) {
@@ -591,14 +593,11 @@
       draw(weeks[weeks.length - 1]); breakdown.append(content); host.append(breakdown);
       const findings = section("Findings worth investigating");
       findings.append(p("These findings cover the full cause-rollup population, not just the week above. Parent findings and their stop-classification children overlap; do not sum them.", "chart-caption"));
-      const grid = el("div", "reader-columns");
-      for (const f of learning.findings.slice(0, 4)) grid.append(findingCard(f, learning));
-      findings.append(grid);
-      const why = partialNote(learning.findings.map((f) => [f.title, f.figure]));
-      if (why) findings.append(why);
-      if (learning.findings.length > 4) {
-        const rest = el("div", "reader-columns");
-        for (const f of learning.findings.slice(4)) rest.append(findingCard(f, learning));
+      const [cards, why] = noted(() => learning.findings.map((f) => findingCard(f, learning)));
+      const grid = el("div", "reader-columns"); grid.append(...cards.slice(0, 4));
+      findings.append(grid, ...why);
+      if (cards.length > 4) {
+        const rest = el("div", "reader-columns"); rest.append(...cards.slice(4));
         findings.append(details("More supported findings and stop classifications", rest));
       }
       if (!learning.findings.length) findings.append(p("No supported finding is published. Missing observation or classification is not zero waste."));
@@ -654,7 +653,8 @@
       host.append(p(finding.related_improvements.length ? "The published mapping associates a measure, not original triggering tasks. Merge and issue closure do not prove effect." :
         "No supported public improvement mapping is published for this finding. A linked task is not automatically an original trigger."));
     }
-    return { overview, time, improvements, connections, journey, context };
+    const paged = (draw) => (host, ...args) => host.append(...noted(() => draw(host, ...args))[1]);
+    return { overview: paged(overview), time: paged(time), improvements: paged(improvements), connections, journey, context };
   }
   return { createReader, improvementHref, taskIdentity, checkLimit, materialWarning };
 });

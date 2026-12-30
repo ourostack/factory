@@ -228,7 +228,7 @@ test("the_reader_refuses_foreign_task_evidence_before_it_can_change_the_followed
   assert.equal(by(root, "button").length, 0)
   assert.equal(by(root, "a").length, 0)
 })
-function learning({ verdict = "too_few_jobs", status = "checked", partial = false, returns = [], failures = [], trend, by_week,
+function learning({ verdict = "too_few_jobs", status = "checked", partial = false, returns = [], failures = [], trend, by_week, capture, outcomes,
   comparison = { before: { jobs: 0, groups: 0, median: null }, after: { jobs: 20, groups: 9, median: 0 }, change: null, interval: null, direction: null } } = {}) {
   const checks = buildImprovementChecks({
     issues: [{ number: 53, url: "https://github.com/ourostack/factory/issues/53", state: "closed", body: "PRIVATE BODY" }],
@@ -240,7 +240,7 @@ function learning({ verdict = "too_few_jobs", status = "checked", partial = fals
       reasons: partial ? ["host_records_partly"] : [], jobs: 24, excluded: [{ reason: "open_job", jobs: 4 }], comparison },
   });
   return L.buildLearning({
-    data: { schema: "factory-site/3", jobs: [{ id: A, lead_time_ms: p(400000) }], outcomes: { rework: { returns } }, trend,
+    data: { schema: "factory-site/3", jobs: [{ id: A, lead_time_ms: p(400000) }], outcomes: { rework: { returns }, ...outcomes }, trend, capture_coverage: capture && { share: capture },
       kaizen_issues: [{ url: "https://github.com/ourostack/factory/issues/53", cause: "waiting:next_prompt",
         resolution: { url: "https://github.com/ourostack/desk/pull/65", merged: true } }] },
     causes: { schema: "desk.factory.rollups/1", basis: "job_hours", n: 1, N: 2, state: "partial", reasons: ["log_truncated"], bound: "lower",
@@ -286,31 +286,43 @@ test("overview leads with the published finding, a material limit and an actual 
 });
 
 // Every figure the two pages could draw, each made partial where the contract allows it, so a new
-// figure is covered as soon as it's published. Reasons alternate, so one note can't stand for all.
+// figure is covered as soon as it's published. Each has its own reason, so no figure's note can stand
+// for another's.
+const CODES = Object.keys(F.reasonTable()).filter((code, _, all) => {
+  const core = (c) => F.reasonCore(c).toLowerCase();
+  return all.every((other) => other === code || !core(other).includes(core(code)));
+});
 function everythingPartial() {
   const B = "b".repeat(32);
   const jobs = [A, B].map((job) => ({ job, status: m("done"), lead_time_ms: m(400000), working_ms: m(200000), idle_ms: m(200000) }));
   const by_week = buildByWeek({ stackup: { jobs }, tasks: { jobs: [] },
     finishDates: new Map([[A, { ...m("2026-09-22"), basis: "desk_transition" }], [B, { ...m("2026-09-29"), basis: "desk_transition" }]]) });
-  const doc = learning({ partial: true, verdict: "confirmed", by_week,
+  const per = (value) => ({ ...m(value), kind: "rollup", n: 5, N: 5, of: "accepted outcomes", out_of_scope: 0 });
+  const doc = learning({ partial: true, verdict: "confirmed", by_week, capture: m(0.5),
+    outcomes: { signoff: { jobs: m(9), accepted: m(5) }, attention: { headline: per(60000), turns_per_accepted: per(2) } },
     comparison: { before: { jobs: 10, groups: 6, median: 900000 }, after: { jobs: 10, groups: 6, median: 300000 }, change: -600000, interval: [-700000, -500000], direction: "down" },
     trend: ["3.2.1", "mixed"].map((version) => ({ version, jobs: m(9), accepted: m(5), sent_back: m(1), first_pass_yield: m(0.8),
-      attention: { ...m(60000), kind: "rollup", n: 5, N: 5, of: "accepted outcomes", out_of_scope: 0 }, flow_efficiency: m(0.5) })) });
+      attention: per(60000), flow_efficiency: m(0.5) })) });
   assert.ok(L.validateLearning(doc).ok);
   let n = 0;
-  const visit = (value) => {
+  const kept = [];
+  const visit = (value, path = "") => {
     if (!value || typeof value !== "object") return;
     if (typeof value.state === "string" && Array.isArray(value.reasons) && !("low" in value)) {
       if (value.state === "partial") return;
       const was = { ...value };
       if (was.state === "unavailable") value.value = 1;
-      Object.assign(value, { state: "partial", bound: "lower", reasons: [["log_truncated", "awaiting_signoff", "session_open"][n++ % 3]] });
-      if (!L.validateLearning(doc).ok) { for (const k of Object.keys(value)) delete value[k]; Object.assign(value, was); }
+      Object.assign(value, { state: "partial", bound: "lower", reasons: [CODES[n++ % CODES.length]] });
+      if (!L.validateLearning(doc).ok) { for (const k of Object.keys(value)) delete value[k]; Object.assign(value, was); kept.push(path); }
       return;
     }
-    Object.values(value).forEach(visit);
+    for (const [key, v] of Object.entries(value)) visit(v, `${path}.${key}`);
   };
   visit(doc);
+
+  // The contract never lets these be partial. Anything else here is a figure the tests below would miss.
+  assert.deepEqual([...new Set(kept.map((path) => path.replace(/\.\d+/g, "")))],
+    [".behaviors.duration", ".evolution.weeks.rows.production_ms", ".evolution.weeks.tasks.finish_date"]);
   for (const w of doc.evolution.weeks.rows) { w.population.n = 0; w.partial_tasks = w.population.N; }
   assert.ok(L.validateLearning(doc).ok);
   return doc;
@@ -350,9 +362,13 @@ for (const [page, titles] of [
       assert.ok(marked.length, `${title}: a note with nothing marked partial`);
       assert.equal(notes.length, 1, `${title}: ${marked.map((x) => x.text).join(", ")} need one note`);
       for (const { reason } of marked) if (reason) assert.ok(notes[0].includes(reason.toLowerCase().replace(/, so .*$/, "")), `${title} doesn't say: ${reason}`);
-      for (const code of ["log_truncated", "awaiting_signoff", "session_open", "host_records_partly"]) {
-        assert.ok(notes[0].split(F.reasonCore(code).toLowerCase()).length <= 2, `${title} repeats ${code}`);
-      }
+      const times = CODES.map((code) => notes[0].split(F.reasonCore(code).toLowerCase()).length - 1).filter(Boolean);
+      assert.ok(times.every((t) => t === 1), `${title} repeats a reason`);
+      // A figure written in a sentence has no reason of its own to look for, so count them: a week's
+      // count of partial tasks isn't a figure, and the contract gives
+      // all of a check's figures one reason (the next test names those written as text).
+      const figures = title.startsWith("Current check") ? 1 : marked.filter((x) => !/\d partial\b/.test(x.text)).length;
+      assert.equal(times.length, figures, `${title} explains ${times.length} of ${figures} figures`);
     }
     assert.equal(nodes(root).filter((n) => n.className === "sr-only").length, 0, "a reason in view isn't read out again from hidden text");
   });
@@ -448,6 +464,20 @@ test("reasons for the same partial figures share a line, and a long list is told
   assert.equal(lines.length, 2);
   assert.match(lines[0], /cancelled\..*still open\. These apply to every partial figure here except: Stops awaiting the next prompt\.$/);
   assert.match(lines[1], /cut short\. This applies to: Stops awaiting the next prompt\.$/);
+});
+
+test("a task named like another's title after its lead-in keeps its own reason", () => {
+  for (const names of [["Public reference: Fix login", "Fix login"], ["Fix login", "Public reference: Fix login"]]) {
+    const doc = everythingPartial(), jobs = doc.evolution.weeks.tasks;
+    const host = new Node("div"), labels = [...names, "Other", "Another", "A third"];
+    const week = doc.evolution.weeks.rows[0], ids = labels.map((_, i) => String(i + 1).repeat(32));
+    doc.evolution.weeks.tasks = [...ids.map((job, i) => ({ ...jobs[0], job, lead_time_ms: { ...jobs[0].lead_time_ms, reasons: [i < 2 ? "log_truncated" : "session_open"] } })), jobs[1]];
+    week.jobs = ids; week.population.N = week.partial_tasks = week.date_counts.measured = ids.length; week.flow_efficiency.N = ids.length;
+    const check = L.validateLearning(doc); assert.ok(check.ok, JSON.stringify(check));
+    R.createReader({ document, taskLabel: (id) => labels[ids.indexOf(id)] ?? "Elsewhere" }).overview(host, doc, []);
+    const { notes } = partialGroups(host).find((g) => g.title === "2026-W39 · contributing tasks");
+    assert.match(notes[0], /cut short\. this applies to: (public reference: fix login; fix login|fix login; public reference: fix login)\./);
+  }
 });
 
 test("figures that share a lead-in are named after it once", () => {
