@@ -137,10 +137,10 @@ section { margin-top: 3.5rem; }
 .task-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: .5rem 1.5rem; }
 .task-list a { font: 500 1.05rem var(--serif); }
 .shelf { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; gap: .6rem; }
-.bolt { text-wrap: pretty; animation: rise .6s var(--ease) both; animation-delay: calc(var(--i) * 40ms + .2s); }
+.bolt { animation: rise .6s var(--ease) both; animation-delay: calc(var(--i) * 40ms + .2s); }
 .bolt-link { --radius-2xl: 10px; display: grid; grid-template-columns: minmax(11rem, 15rem) 1fr; grid-template-areas: "name strip" "tasks cap"; gap: .25rem 1.2rem; text-decoration: none; padding: .7rem .8rem; border-radius: var(--radius-2xl); transition: background .2s; }
 .bolt-link:hover, .bolt-link:focus-visible { --popover: var(--paper-2); background: var(--popover); color: inherit; }
-.bolt-name { grid-area: name; font: 500 1rem/1.3 var(--serif); }
+.bolt-name { grid-area: name; font: 500 1rem/1.3 var(--serif); text-wrap: balance; }
 .bolt-by { grid-area: tasks; font-size: .88rem; color: var(--muted); display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .more-tasks { color: var(--muted); }
 .find { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .8rem; margin-top: .8rem; }

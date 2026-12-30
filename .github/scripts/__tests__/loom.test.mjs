@@ -990,6 +990,11 @@ const SECOND = "6e2f4a81-bd40-4f51-ac6d-4e5f6a7b8c93";
 const snapshotFacts = (id, rev, state, returns) => facts({ jobs: [binding()], outcomes: [{ job: JOB, rev, state, returns }] }, id);
 const snapshotDetail = (f) => detail(f, { jobs: [{ id: JOB, status: "done" }], contexts: new Map([[JOB, projection()]]) });
 
+test("shelf task associations balance their lines and evidence navigation uses the muted theme token", () => {
+  assert.match(read("site/src/loom.css"), /\.bolt-name\s*\{[^}]*text-wrap:\s*balance/);
+  assert.match(read("site/src/styles.css"), /\.step\s*\{[^}]*color:\s*var\(--muted-foreground\)/);
+});
+
 test("a session's task outcome reads as that session's recorded snapshot, apart from this build's status", async () => {
   for (const [rev, words] of [[3, /revision 3/], [null, /revision not recorded/]]) {
     const f = snapshotFacts(SESSION, rev, "not_delivered", [{ caught: "at_review", counts: true }]);
