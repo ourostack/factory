@@ -292,7 +292,7 @@ main:focus, h1:focus { outline: none; }
   margin: 0;
   padding: 6px 0 10px;
   font-size: 14px;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 .status-word { font-weight: 650; }
 .status-normal .status-word { color: var(--c-value); }
@@ -312,7 +312,7 @@ main { padding: 28px 0 48px; display: block; }
 .reader-wrap { max-width: 1240px; }
 .material-warning { margin: .35rem 0; font-size: .85rem; line-height: 1.4; max-width: 90ch; }
 .reader-conclusion { margin: 0 0 .65rem; max-width: 68ch; font-size: 1.2rem; line-height: 1.5; font-weight: 600; }
-.reader-limit { color: var(--text-secondary); max-width: 76ch; margin: .65rem 0; }
+.reader-limit { color: var(--muted-foreground); max-width: 76ch; margin: .65rem 0; }
 .reader-limit[data-role="caveat"] { max-width: 90ch; }
 .reader-next { display: inline-block; padding: .45rem 0; font-weight: 650; margin: 0 0 .8rem; }
 .reader-section { margin: 1.8rem 0; min-width: 0; }
@@ -652,7 +652,7 @@ table.data-table tbody tr:hover { background: var(--surface-1); }
 /* ---------- Footer ---------- */
 
 footer { padding: 28px 0 56px; color: var(--muted-foreground); font-size: 13.5px; border-top: 1px solid var(--border); }
-footer a, footer a:visited { color: var(--text-secondary); }
+footer a, footer a:visited { color: var(--muted-foreground); }
 .footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
 
 .skip-link { position: absolute; left: -999px; top: 0; background: var(--primary); color: var(--primary-foreground) !important; padding: 8px 12px; border-radius: var(--radius-xl); z-index: 100; }
@@ -685,7 +685,7 @@ footer a, footer a:visited { color: var(--text-secondary); }
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
   vertical-align: middle;
 }
 .num-unavailable .num-value { font-style: italic; font-weight: 500; color: var(--text-secondary); }
@@ -1677,7 +1677,7 @@ table.data-table.task-list-table td, table.data-table.task-list-table th { white
 
 /* Reader-defect fixes (cold walk, 2026-10-12). */
 .display-settings { margin: 0 0 .4rem; font-size: .9rem; }
-.display-settings > summary { cursor: pointer; min-height: 32px; padding: 4px 0; box-sizing: border-box; color: var(--text-secondary); overflow-wrap: anywhere; }
+.display-settings > summary { cursor: pointer; min-height: 32px; padding: 4px 0; box-sizing: border-box; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .display-settings[open] > summary { margin-bottom: .3rem; }
 .display-settings .chart-caption { margin: .2rem 0 .4rem; }
 .map-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin: .2rem 0 .6rem; padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
