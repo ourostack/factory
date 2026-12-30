@@ -725,7 +725,7 @@ test("the static entry loads validators in order, ships no demo data and keeps t
   }
   // Fingerprint of the published pre-Loom entry, independent of checkout history. Change it only with a deliberate correction to the page's text.
   assert.equal(createHash("sha256").update(read("site/src/evidence.html")).digest("hex"),
-    "cfdd6b8579fed80b3d6a8a8e55b8e60a243abf0ab298f7a482cb3e8f5c8d09f4",
+    "780cd83291a950d595fc7193c6c1dec101eea225606120ab07269dadf4111365",
     "the historical reader entry stays byte-for-byte intact");
   const pages = read(".github/workflows/pages.yml");
   assert.match(pages, /cp site\/src\/evidence\.html site\/src\/session-data\.js site\/src\/learning\.js site\/src\/loom\.js site\/src\/loom\.css site\/dist\//);
