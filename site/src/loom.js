@@ -328,8 +328,8 @@
     const taskName = (job) => state.names.get(job) || null;
     const taskLabel = (job) => {
       const source = state.namesSource.kind;
-      if (source === "ok") return taskName(job) || `Unnamed task ${job.slice(0, 8)}`;
-      return `Task ${job.slice(0, 8)}${source === "none" ? "" : " (name not loaded)"}`;
+      if (source === "ok") return taskName(job) || "Unnamed task";
+      return source === "none" ? "Task name not published" : "Task name not loaded";
     };
     // Old sessions must not read as current ones, and an unreadable health record must not read as a fresh one.
     function arrivalNotice() {
@@ -343,10 +343,10 @@
     }
     function namesNotice() {
       const source = state.namesSource;
-      if (source.kind === "none") return el("p", { class: "disclosure names-notice", role: "note" }, "Task names aren’t published in this build, so tasks show their short ids.");
+      if (source.kind === "none") return el("p", { class: "disclosure names-notice", role: "note" }, "Task names aren’t published in this build.");
       if (source.kind !== "error" && source.kind !== "invalid") return null;
       return el("div", { class: "problem names-notice", role: "alert" },
-        el("p", {}, `Task names couldn’t be loaded (${source.kind === "invalid" ? "the names file is malformed" : source.text}), so tasks show their short ids. Sessions and their records are unaffected. `,
+        el("p", {}, `Task names couldn’t be loaded (${source.kind === "invalid" ? "the names file is malformed" : source.text}). Sessions and their records are unaffected. `,
           el("button", { type: "button", class: "ghost", onclick: () => win.location.reload() }, "Try again")));
     }
     // Task bindings are a stated collection: only a complete, empty one means "bound to no task".
@@ -488,7 +488,7 @@
         unmet = unmet.filter((w) => !jobMatch(job, w));
         jobs.push(job);
       }
-      const label = (job) => { const name = taskLabel(job); return words.some((w) => jobMatch(job, w) === "code") && !name.includes(job.slice(0, 8)) ? `${name} (${job.slice(0, 8)})` : name; };
+      const label = (job) => { const name = taskLabel(job); return taskName(job) && words.some((w) => jobMatch(job, w) === "code") && !name.includes(job.slice(0, 8)) ? `${name} (${job.slice(0, 8)})` : name; };
       return { labels: jobs.map(label), more: left.length };
     }
     function associations(row, shown) {
@@ -587,7 +587,7 @@
       const longest = longestOf(rows);
       return el("div", { class: "page page-task" },
         el("a", { href: "#/", class: "back" }, "← All sessions"),
-        el("p", { class: "eyebrow" }, "Task association · ", el("code", {}, job.slice(0, 8)), " ", tag("recorded")),
+        el("p", { class: "eyebrow" }, "Task association ", tag("recorded")),
         el("h1", { class: "display" }, taskLabel(job)),
         published(ctx) && ctx.record.heading !== name ? el("p", { class: "lede" }, "Reviewed heading: ", el("strong", {}, ctx.record.heading), " ", tag("reviewed")) : null,
         el("p", { class: "lede" }, `${plural(rows.length, "session")} carry this task. Some may have run side by side, so their lengths don’t add up to the task’s length. A session bound to several tasks shows whole-session figures, not only this task’s share.`),

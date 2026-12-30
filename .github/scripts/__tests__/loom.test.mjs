@@ -470,7 +470,7 @@ const mountSession = async (list, contexts, over = {}) => {
   const f = facts({ jobs: jobs.map((job) => binding(job)) });
   const d = detail(f, { jobs: jobs.map((id) => ({ id, status: "done" })), contexts: new Map(contexts.map((c) => [c.job, c])) });
   if (over.partial) d.bindings = { ...d.bindings, state: "partial", reasons: ["log_truncated"] };
-  const m = await mount({ catalog: catalogOf([f]), details: [[SESSION, d]] });
+  const m = await mount({ catalog: catalogOf([f]), details: [[SESSION, d]], ...(over.tasks ? { tasks: over.tasks } : {}) });
   await m.go(`#/session/${SESSION}`);
   return m;
 };
@@ -504,10 +504,11 @@ test("a partly readable task list is never stated as all of them", async () => {
 
 test("with several reasons, every task can still be matched to its own", async () => {
   const jobs = manyJobs(10);
-  const m = await mountSession(jobs, jobs.map((job, i) => unpublished(job, i < 5 ? "source_changed" : "not_published")));
+  const m = await mountSession(jobs, jobs.map((job, i) => unpublished(job, i < 5 ? "source_changed" : "not_published")),
+    { tasks: { jobs: jobs.map((job, i) => ({ job, name: `Task name ${String(i + 1).padStart(2, "0")}` })) } });
   const items = tags(attr(m.host, "aria-labelledby", "st-h")[0], "li").filter((li) => tags(li, "details").length);
   assert.equal(items.length, 2);
-  const label = (job) => `Unnamed task ${job.slice(0, 8)}`;
+  const label = (job) => `Task name ${String(jobs.indexOf(job) + 1).padStart(2, "0")}`;
   assert.match(items[0].textContent, /record changed/);
   assert.match(items[1].textContent, /No reviewed story/);
   jobs.forEach((job, i) => {
@@ -951,19 +952,38 @@ test("a failed or malformed task-name source is visible with a retry, distinct f
     assert.match(text, words);
     assert.ok(attr(m.host, "role", "alert").some((n) => /task names/i.test(n.textContent)));
     assert.doesNotMatch(text, /Unnamed task/, "a failed source is not evidence that tasks are unnamed");
-    assert.match(text, new RegExp(`Task ${JOB.slice(0, 8)} \\(name not loaded\\)`));
+    assert.match(text, /Task name not loaded/);
+    assert.ok(!text.includes(JOB.slice(0, 8)));
     const retry = tags(m.host, "button").find((b) => /try again/i.test(b.textContent));
     retry.dispatch("click");
     assert.equal(m.win.location.reloads, 1);
     assert.ok(links(m.host).includes(`#/session/${SESSION}`), "browsing stays available");
   }
   const unnamed = await mount({ tasks: { jobs: [{ job: JOB, name: null }] } });
-  assert.match(unnamed.host.textContent, new RegExp(`Unnamed task ${JOB.slice(0, 8)}`));
+  assert.match(unnamed.host.textContent, /Unnamed task/);
+  assert.ok(!unnamed.host.textContent.includes(JOB.slice(0, 8)));
   assert.doesNotMatch(unnamed.host.textContent, /task names couldn.t be loaded/i);
   const absent = await mount({ tasks: null });
   assert.doesNotMatch(absent.host.textContent, /task names couldn.t be loaded|Unnamed task/i);
   assert.match(absent.host.textContent, /task names aren.t published in this build/i);
   assert.doesNotMatch(read("site/src/loom.js"), /optional\("rollups\/tasks\.json"\)\.catch/, "boot no longer swallows name-source failures");
+});
+
+test("unnamed task links stay readable as published sessions and task ids change", async () => {
+  for (const [job, duration] of [[JOB, 4 * HOUR], [OTHER_JOB, 5 * HOUR]]) {
+    const f = facts({ session: { id: SESSION, host: "copilot-cli", ended: true, duration_ms: duration }, jobs: [binding(job)] });
+    const m = await mount({ catalog: catalogOf([f]), tasks: { jobs: [] } });
+    const row = tags(m.host, "a").find((a) => a.getAttribute("href") === `#/session/${SESSION}`);
+    const task = tags(m.host, "a").find((a) => a.getAttribute("href") === `#/sessions?task=${job}`);
+    assert.match(row.textContent, /Unnamed task/);
+    assert.equal(task.textContent, "Unnamed task");
+    assert.ok(!m.host.textContent.includes(job.slice(0, 8)));
+    const search = tags(m.host, "input")[0];
+    search.value = job.slice(0, 8);
+    search.dispatch("input");
+    assert.ok(links(m.host).includes(`#/session/${SESSION}`));
+    assert.ok(!tags(m.host, "a").find((a) => a.getAttribute("href") === `#/session/${SESSION}`).textContent.includes(job.slice(0, 8)));
+  }
 });
 
 const SECOND = "6e2f4a81-bd40-4f51-ac6d-4e5f6a7b8c93";
