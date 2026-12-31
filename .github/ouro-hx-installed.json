@@ -1,10 +1,10 @@
 {
-  "tag": "v1.3.1467",
-  "tagCommit": "d69c55d0ede950b2393fc35fc2203fad58ecac7b",
+  "tag": "v1.3.1483",
+  "tagCommit": "d5fc07c0861a077ecd86c3823995f433c47681b2",
   "files": {
     "lib/ouro/fragment-focus-script.ts": "ff725ffb57e7abc0d244cf651537649b22ba0b1d81501c9a5dcb2237a41ece46",
     "lib/ouro/fragment-focus-script.usage.md": "3bfec7e229d28669c761b911e3c554b9d1a3a43e6d912414335442bc78936c76",
-    "site/src/ouro/ouro-base.css": "3561ceb7484dcd5e779917ec18af83417a1264ff96a24b9944bb28350fe3235d",
+    "site/src/ouro/ouro-base.css": "1111be6f110ae934599f04303521419dfc9eca785037ce233fbb00c0e157fbef",
     "site/src/ouro/ouro-fragment-focus.js": "0e033f5c7ce4c3fe7edf5b70971bf2371e44437c3caf9156560498e96f9549f6",
     "site/src/ouro/ouro-theme.css": "62a779f09eec7ec51b05b3f6d940ba64280494af4961e30a6e1a2afeb13e32ac"
   }
