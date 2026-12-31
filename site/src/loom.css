@@ -63,7 +63,7 @@ code { font: .85em var(--mono); letter-spacing: -.01em; }
 .theme { --border: var(--rule); font: inherit; font-size: .85rem; background: transparent; color: var(--foreground); border: 1px solid var(--border); border-radius: 9999px; padding: .35em .9em; cursor: pointer; }
 .theme:hover { border-color: var(--help); }
 
-main { display: block; padding: clamp(1.25rem, 3.5vw, 2.75rem) clamp(1rem, 4vw, 3rem) 4rem; max-width: 76rem; margin: 0 auto; }
+main { display: block; padding: clamp(1.25rem, 3.5vw, 2.75rem) clamp(1rem, 4vw, 3rem) 4rem; margin: 0 auto; }
 main:focus { outline: none; }
 main:focus-visible { --ring: var(--focus); outline: 3px solid var(--ring); outline-offset: -3px; }
 .page > * { animation: rise .6s var(--ease) both; }

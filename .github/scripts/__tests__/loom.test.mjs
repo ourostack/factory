@@ -994,6 +994,7 @@ test("page text flows naturally and evidence uses the muted theme token", () => 
   for (const path of ["site/src/loom.css", "site/src/styles.css"]) {
     assert.doesNotMatch(read(path), /text-wrap:\s*(?:balance|pretty)/);
   }
+  assert.doesNotMatch(read("site/src/loom.css"), /main\s*\{[^}]*max-width/);
   const css = read("site/src/styles.css");
   for (const selector of [String.raw`\.step`, String.raw`\.status-line`, String.raw`\.reader-limit`,
     String.raw`footer a, footer a:visited`, String.raw`\.num-flag`, String.raw`\.display-settings > summary`]) {
