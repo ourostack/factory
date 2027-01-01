@@ -969,9 +969,31 @@ test("a failed or malformed task-name source is visible with a retry, distinct f
 });
 
 test("no style decides where a line of text ends", () => {
-  // Only the evidence table's task cell keeps a width: it is a column, not a paragraph.
-  const css = (file) => read(`site/src/${file}`).replace(/^.*td\.task-cell \{.*$/gm, "");
-  for (const file of ["loom.css", "styles.css"]) assert.doesNotMatch(css(file), /text-wrap|max-width:\s*(?:[\d.]+ch|var\(--(?:measure|prose-width)\))/, file);
+  // What may keep a width of its own: the page, a card, a chart, a popup, a picker or a table cell. Never a paragraph.
+  const MAY = new Set([
+    ".knot",
+    ".wrap",
+    ".reader-wrap",
+    "#chart-intake",
+    ".tooltip",
+    ".task-select",
+    "table.capture-table td .num-reason",
+    "table.data-table.task-table td.task-cell",
+    ".picker-search",
+    ".lad-folded",
+    "table.data-table.ot-cause-table th:first-child, table.data-table.ot-cause-table td:first-child",
+    "table.data-table.ot-table td.ot-fe",
+    ".sb-table td:first-child",
+  ]);
+  for (const file of ["loom.css", "styles.css"]) {
+    const css = read(`site/src/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(css, /text-wrap/, file);
+    const capped = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /(?:^|[;\s])max-width:(?!\s*(?:none|100%|calc\(100%))/.test(body))
+      .map(([, selector]) => selector.trim().replace(/\s+/g, " "));
+    assert.ok(capped.length, `${file}: the rules were read`);
+    assert.deepEqual(capped.filter((selector) => !MAY.has(selector)), [], `${file}: let the column set the width`);
+  }
 });
 
 const SECOND = "6e2f4a81-bd40-4f51-ac6d-4e5f6a7b8c93";
