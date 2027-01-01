@@ -326,10 +326,19 @@
       ((b.duration_ms.state === "unavailable" ? -1 : b.duration_ms.value) - (a.duration_ms.state === "unavailable" ? -1 : a.duration_ms.value)) ||
       a.id.localeCompare(b.id));
     const taskName = (job) => state.names.get(job) || null;
+    // Nobody can read or say a code, so tasks with no name are told apart by their place among them in this build.
+    let places = null;
+    const placeOf = (job) => {
+      if (!places) {
+        const rest = [...new Set(state.catalog.sessions.flatMap((r) => r.jobs))].filter((j) => !taskName(j)).sort();
+        places = rest.length < 2 ? new Map() : new Map(rest.map((j, i) => [j, ` ${count(i + 1)} of ${count(rest.length)}`]));
+      }
+      return places.get(job) || "";
+    };
     const taskLabel = (job) => {
       const source = state.namesSource.kind;
-      if (source === "ok") return taskName(job) || `Unnamed task ${job.slice(0, 8)}`;
-      return `Task ${job.slice(0, 8)}${source === "none" ? "" : " (name not loaded)"}`;
+      if (source === "ok") return taskName(job) || `Unnamed task${placeOf(job)}`;
+      return `Task${placeOf(job)}${source === "none" ? "" : " (name not loaded)"}`;
     };
     // Old sessions must not read as current ones, and an unreadable health record must not read as a fresh one.
     function arrivalNotice() {
@@ -343,10 +352,10 @@
     }
     function namesNotice() {
       const source = state.namesSource;
-      if (source.kind === "none") return el("p", { class: "disclosure names-notice", role: "note" }, "Task names aren’t published in this build, so tasks show their short ids.");
+      if (source.kind === "none") return el("p", { class: "disclosure names-notice", role: "note" }, "Task names aren’t published in this build, so tasks are numbered instead.");
       if (source.kind !== "error" && source.kind !== "invalid") return null;
       return el("div", { class: "problem names-notice", role: "alert" },
-        el("p", {}, `Task names couldn’t be loaded (${source.kind === "invalid" ? "the names file is malformed" : source.text}), so tasks show their short ids. Sessions and their records are unaffected. `,
+        el("p", {}, `Task names couldn’t be loaded (${source.kind === "invalid" ? "the names file is malformed" : source.text}), so tasks are numbered instead. Sessions and their records are unaffected. `,
           el("button", { type: "button", class: "ghost", onclick: () => win.location.reload() }, "Try again")));
     }
     // Task bindings are a stated collection: only a complete, empty one means "bound to no task".
