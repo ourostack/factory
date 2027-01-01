@@ -507,7 +507,7 @@ test("with several reasons, every task can still be matched to its own", async (
   const m = await mountSession(jobs, jobs.map((job, i) => unpublished(job, i < 5 ? "source_changed" : "not_published")));
   const items = tags(attr(m.host, "aria-labelledby", "st-h")[0], "li").filter((li) => tags(li, "details").length);
   assert.equal(items.length, 2);
-  const label = (job) => `Unnamed task ${job.slice(0, 8)}`;
+  const label = (job) => `Unnamed task ${[...jobs].sort().indexOf(job) + 1} of 10`;
   assert.match(items[0].textContent, /record changed/);
   assert.match(items[1].textContent, /No reviewed story/);
   jobs.forEach((job, i) => {
@@ -951,19 +951,27 @@ test("a failed or malformed task-name source is visible with a retry, distinct f
     assert.match(text, words);
     assert.ok(attr(m.host, "role", "alert").some((n) => /task names/i.test(n.textContent)));
     assert.doesNotMatch(text, /Unnamed task/, "a failed source is not evidence that tasks are unnamed");
-    assert.match(text, new RegExp(`Task ${JOB.slice(0, 8)} \\(name not loaded\\)`));
+    assert.match(text, /Task \(name not loaded\)/);
+    assert.ok(!text.includes(JOB.slice(0, 8)), "nobody can read or say a task's id");
     const retry = tags(m.host, "button").find((b) => /try again/i.test(b.textContent));
     retry.dispatch("click");
     assert.equal(m.win.location.reloads, 1);
     assert.ok(links(m.host).includes(`#/session/${SESSION}`), "browsing stays available");
   }
   const unnamed = await mount({ tasks: { jobs: [{ job: JOB, name: null }] } });
-  assert.match(unnamed.host.textContent, new RegExp(`Unnamed task ${JOB.slice(0, 8)}`));
+  assert.match(unnamed.host.textContent, /Unnamed task/);
+  assert.ok(!unnamed.host.textContent.includes(JOB.slice(0, 8)));
   assert.doesNotMatch(unnamed.host.textContent, /task names couldn.t be loaded/i);
   const absent = await mount({ tasks: null });
   assert.doesNotMatch(absent.host.textContent, /task names couldn.t be loaded|Unnamed task/i);
   assert.match(absent.host.textContent, /task names aren.t published in this build/i);
   assert.doesNotMatch(read("site/src/loom.js"), /optional\("rollups\/tasks\.json"\)\.catch/, "boot no longer swallows name-source failures");
+});
+
+test("no style decides where a line of text ends", () => {
+  // Only the evidence table's task cell keeps a width: it is a column, not a paragraph.
+  const css = (file) => read(`site/src/${file}`).replace(/^.*td\.task-cell \{.*$/gm, "");
+  for (const file of ["loom.css", "styles.css"]) assert.doesNotMatch(css(file), /text-wrap|max-width:\s*(?:[\d.]+ch|var\(--(?:measure|prose-width)\))/, file);
 });
 
 const SECOND = "6e2f4a81-bd40-4f51-ac6d-4e5f6a7b8c93";
